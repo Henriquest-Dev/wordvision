@@ -1,11 +1,13 @@
 // Gestão dos botões de registo rápido (4.2): criar, editar, apagar, reordenar.
 import 'package:material_ui/material_ui.dart';
+
+import '../theme/phosphor.dart';
+
 import 'package:provider/provider.dart';
 
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../utils/formato.dart';
-import '../utils/icones.dart';
 import '../widgets/comuns.dart';
 
 const maxBotoes = 12;
@@ -22,7 +24,7 @@ class BotoesScreen extends StatelessWidget {
       floatingActionButton: s.botoes.length < maxBotoes
           ? FloatingActionButton.extended(
               onPressed: () => editarBotao(context, s, null),
-              icon: const Icon(Icons.add_rounded),
+              icon: const Icon(PhosphorIconsBold.plus),
               label: const Text('Novo botão'),
             )
           : null,
@@ -56,17 +58,12 @@ class BotoesScreen extends StatelessWidget {
                     onTap: () => editarBotao(context, s, b),
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: IconeCirculo(
-                        icone(c?.icone),
-                        Color(b.cor),
-                        solido: true,
-                        tamanho: 42,
-                      ),
+                      leading: EmojiAvatar(b.emoji, Color(b.cor), tamanho: 44),
                       title: Text(b.rotulo, style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text('${mt(b.valor, forcar: true)} · ${c?.nome ?? ''}'),
                       trailing: ReorderableDragStartListener(
                         index: i,
-                        child: const Icon(Icons.drag_handle_rounded),
+                        child: const Icon(PhosphorIconsBold.dotsSixVertical),
                       ),
                     ),
                   ),
@@ -85,6 +82,7 @@ Future<void> editarBotao(BuildContext context, AppState s, BotaoRapido? b) async
   final valorCtl = TextEditingController(text: b == null ? '' : '${b.valor}');
   var cat = b?.categoriaId ?? s.categorias.firstWhere((c) => c.ativa).id!;
   var cor = b?.cor ?? 0xFF6C3DF4;
+  var emoji = b?.emoji ?? '📌';
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -116,6 +114,10 @@ Future<void> editarBotao(BuildContext context, AppState s, BotaoRapido? b) async
                 onChanged: (v) => set(() => cat = v),
               ),
               const SizedBox(height: 14),
+              const Text('Emoji', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              SeletorEmoji(emoji: emoji, cor: cor, onChanged: (v) => set(() => emoji = v)),
+              const SizedBox(height: 14),
               const Text('Cor', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               SeletorCor(cor: cor, onChanged: (v) => set(() => cor = v)),
@@ -146,6 +148,7 @@ Future<void> editarBotao(BuildContext context, AppState s, BotaoRapido? b) async
                             categoriaId: cat,
                             ordem: b?.ordem ?? s.botoes.length,
                             cor: cor,
+                            emoji: emoji,
                           ),
                         );
                         if (c.mounted) Navigator.pop(c);

@@ -77,6 +77,8 @@ class AppTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: escuro ? Cores.fundoEscuro : Cores.fundoClaro,
       fontFamily: 'Roboto',
+      // Emojis coloridos em qualquer texto (no Android o sistema já os fornece).
+      fontFamilyFallback: const ['NotoColorEmoji'],
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,

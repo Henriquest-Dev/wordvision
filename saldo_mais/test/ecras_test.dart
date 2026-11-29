@@ -40,10 +40,17 @@ Future<void> _carregarFontes() async {
     for (final p in ['Regular', 'Medium', 'Bold', 'Black']) '$roboto/Roboto-$p.ttf',
   ]);
   await fonte('MaterialIcons', ['$roboto/MaterialIcons-Regular.otf']);
+  await fonte('PhosphorBold', ['assets/fonts/Phosphor-Bold.ttf']);
+  await fonte('PhosphorFill', ['assets/fonts/Phosphor-Fill.ttf']);
+  // No telemóvel os emojis vêm do sistema; aqui carregamos a Noto Color Emoji.
+  await fonte('NotoColorEmoji', ['/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf']);
 }
 
 Future<void> _capturar(WidgetTester tester, String nome) async {
-  await tester.pump(const Duration(milliseconds: 400));
+  // Deixa terminar as animações de entrada antes da captura.
+  for (var i = 0; i < 4; i++) {
+    await tester.pump(const Duration(milliseconds: 400));
+  }
   if (_pasta == null) return;
   await tester.runAsync(() async {
     final b = _chave.currentContext!.findRenderObject()! as RenderRepaintBoundary;
@@ -109,7 +116,7 @@ void main() {
     await _capturar(tester, '2_hoje_baixo');
 
     // Orçamento › Categorias.
-    await tester.tap(find.byIcon(Icons.account_balance_wallet_outlined));
+    await tester.tap(find.text('Orçamento').last);
     await _esperar(tester);
     await _capturar(tester, '3_orcamento');
 
@@ -124,12 +131,12 @@ void main() {
     await _capturar(tester, '5_reserva');
 
     // Resumo.
-    await tester.tap(find.byIcon(Icons.insert_chart_outlined_rounded));
+    await tester.tap(find.text('Resumo').last);
     await _esperar(tester);
     await _capturar(tester, '6_resumo');
 
     // Mais.
-    await tester.tap(find.byIcon(Icons.person_outline_rounded));
+    await tester.tap(find.text('Mais').last);
     await _esperar(tester);
     await _capturar(tester, '7_mais');
 

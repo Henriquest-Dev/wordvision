@@ -5,6 +5,9 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../theme/phosphor.dart';
+
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -12,6 +15,7 @@ import 'package:share_plus/share_plus.dart';
 import '../utils/formato.dart';
 import '../widgets/comuns.dart';
 import 'app_state.dart';
+import 'integridade.dart';
 
 class Backup {
   Backup._();
@@ -30,13 +34,13 @@ class Backup {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.save_alt_rounded),
+              leading: const Icon(PhosphorIconsBold.downloadSimple),
               title: const Text('Guardar no telemóvel'),
               subtitle: const Text('Escolhe a pasta (ex.: Downloads)'),
               onTap: () => Navigator.pop(c, 'guardar'),
             ),
             ListTile(
-              leading: const Icon(Icons.share_rounded),
+              leading: const Icon(PhosphorIconsBold.shareNetwork),
               title: const Text('Partilhar'),
               subtitle: const Text('WhatsApp, Google Drive, e-mail…'),
               onTap: () => Navigator.pop(c, 'partilhar'),
@@ -101,6 +105,8 @@ class Backup {
       perigo: true,
     );
     if (!ok) return;
+    // Rede de segurança: guarda o estado atual antes de o substituir.
+    await CopiasLocais.guardar(s.repo, forcar: true);
     await s.repo.importarTudo(dados);
     await s.carregar();
     if (context.mounted) snack(context, 'Backup importado com sucesso.');

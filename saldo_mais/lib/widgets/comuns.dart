@@ -2,10 +2,13 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/phosphor.dart';
+
 import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../utils/formato.dart';
 import '../utils/icones.dart';
+import 'animacoes.dart';
 
 bool eEscuro(BuildContext c) => Theme.of(c).brightness == Brightness.dark;
 
@@ -32,7 +35,7 @@ class Cartao extends StatelessWidget {
   Widget build(BuildContext context) {
     final fundo = cor ?? Theme.of(context).colorScheme.surface;
     final raioB = BorderRadius.circular(raio);
-    return DecoratedBox(
+    final cartao = DecoratedBox(
       decoration: BoxDecoration(
         color: gradiente == null ? fundo : null,
         gradient: gradiente,
@@ -57,6 +60,43 @@ class Cartao extends StatelessWidget {
           child: Padding(padding: padding, child: child),
         ),
       ),
+    );
+    // Cartões tocáveis encolhem ligeiramente sob o dedo.
+    if (onTap == null) return cartao;
+    return Pressionavel(escala: 0.97, vibrar: false, onTap: () {}, child: cartao);
+  }
+}
+
+/// Avatar quadrado arredondado com emoji sobre fundo colorido suave.
+class EmojiAvatar extends StatelessWidget {
+  final String emoji;
+  final Color cor;
+  final double tamanho;
+  final bool forte;
+  const EmojiAvatar(this.emoji, this.cor, {super.key, this.tamanho = 46, this.forte = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final escuro = eEscuro(context);
+    return Container(
+      width: tamanho,
+      height: tamanho,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(tamanho * 0.34),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: forte
+              ? [Color.lerp(cor, Colors.white, 0.15)!, cor]
+              : [
+                  cor.withValues(alpha: escuro ? 0.34 : 0.16),
+                  cor.withValues(alpha: escuro ? 0.22 : 0.08),
+                ],
+        ),
+        border: Border.all(color: cor.withValues(alpha: escuro ? 0.35 : 0.14)),
+      ),
+      child: Text(emoji, style: TextStyle(fontSize: tamanho * 0.5, height: 1.15)),
     );
   }
 }
@@ -85,7 +125,7 @@ class SecaoTitulo extends StatelessWidget {
                 children: [
                   Text(acao!, style: const TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(width: 2),
-                  const Icon(Icons.chevron_right_rounded, size: 20),
+                  const Icon(PhosphorIconsBold.caretRight, size: 20),
                 ],
               ),
             ),
@@ -127,13 +167,23 @@ class BarraProgresso extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A barra enche-se animada (e anima também quando o valor muda).
     return ClipRRect(
       borderRadius: BorderRadius.circular(altura),
-      child: LinearProgressIndicator(
-        value: fracao.clamp(0, 1).toDouble(),
-        minHeight: altura,
-        color: cor,
-        backgroundColor: fundo ?? (eEscuro(context) ? Colors.white12 : Cores.lilas),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: fracao.clamp(0, 1).toDouble()),
+        duration: semMovimento(context) ? Duration.zero : const Duration(milliseconds: 900),
+        curve: Curves.easeOutCubic,
+        builder: (_, v, _) => TweenAnimationBuilder<Color?>(
+          tween: ColorTween(end: cor),
+          duration: const Duration(milliseconds: 400),
+          builder: (_, c, _) => LinearProgressIndicator(
+            value: v,
+            minHeight: altura,
+            color: c,
+            backgroundColor: fundo ?? (eEscuro(context) ? Colors.white12 : Cores.lilas),
+          ),
+        ),
       ),
     );
   }
@@ -159,18 +209,32 @@ class BotaoRedondo extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Material(
-          color: destaque ? cs.primary : cs.surface,
-          shape: const CircleBorder(),
-          elevation: 0,
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: SizedBox(
-              width: 60,
-              height: 60,
-              child: Icon(icon, color: destaque ? cs.onPrimary : cs.onSurface, size: 26),
+        Pressionavel(
+          onTap: onTap,
+          child: Container(
+            width: 62,
+            height: 62,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: destaque ? null : cs.surface,
+              gradient: destaque
+                  ? const LinearGradient(
+                      colors: [Color(0xFF8A63FF), Cores.roxo],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    )
+                  : null,
+              boxShadow: [
+                BoxShadow(
+                  color: (destaque ? Cores.roxo : Colors.black).withValues(
+                    alpha: destaque ? 0.35 : (eEscuro(context) ? 0 : 0.05),
+                  ),
+                  blurRadius: 14,
+                  offset: const Offset(0, 5),
+                ),
+              ],
             ),
+            child: Icon(icon, color: destaque ? Colors.white : cs.onSurface, size: 26),
           ),
         ),
         const SizedBox(height: 6),
@@ -198,33 +262,67 @@ class PilulaSegmentos<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final i = opcoes.indexWhere((o) => o.$1 == selecionado).clamp(0, opcoes.length - 1);
+    final n = opcoes.length;
     return Container(
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(color: cs.surface, borderRadius: BorderRadius.circular(40)),
-      child: Row(
+      child: Stack(
         children: [
-          for (final o in opcoes)
-            Expanded(
-              child: GestureDetector(
-                onTap: () => onChanged(o.$1),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  height: 44,
-                  alignment: Alignment.center,
+          // Indicador que desliza até à opção escolhida.
+          Positioned.fill(
+            child: AnimatedAlign(
+              alignment: Alignment(n == 1 ? 0 : -1 + 2 * i / (n - 1), 0),
+              duration: Mov.medio,
+              curve: Curves.easeOutBack,
+              child: FractionallySizedBox(
+                widthFactor: 1 / n,
+                heightFactor: 1,
+                child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: o.$1 == selecionado ? cs.primary : Colors.transparent,
                     borderRadius: BorderRadius.circular(40),
-                  ),
-                  child: Text(
-                    o.$2,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: o.$1 == selecionado ? cs.onPrimary : cs.onSurfaceVariant,
-                    ),
+                    gradient: const LinearGradient(colors: [Color(0xFF8A63FF), Cores.roxo]),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Cores.roxo.withValues(alpha: 0.35),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
+          ),
+          Row(
+            children: [
+              for (final o in opcoes)
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      if (o.$1 != selecionado) HapticFeedback.selectionClick();
+                      onChanged(o.$1);
+                    },
+                    child: SizedBox(
+                      height: 44,
+                      child: Center(
+                        child: AnimatedDefaultTextStyle(
+                          duration: Mov.medio,
+                          style: TextStyle(
+                            fontFamily: 'Roboto',
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14.5,
+                            color: o.$1 == selecionado ? Colors.white : cs.onSurfaceVariant,
+                          ),
+                          child: Text(o.$2),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -241,9 +339,11 @@ class LinhaMovimento extends StatelessWidget {
   final bool entrada;
   final VoidCallback? onTap;
   final Widget? etiqueta;
+  final String? emoji;
 
   const LinhaMovimento({
     super.key,
+    this.emoji,
     required this.icon,
     required this.cor,
     required this.titulo,
@@ -262,6 +362,7 @@ class LinhaMovimento extends StatelessWidget {
       if (g.motivo != null) (g.motivo == 'trabalho' ? 'Trabalho' : 'Lazer'),
     ]..removeWhere((e) => e.isEmpty);
     return LinhaMovimento(
+      emoji: c?.emoji,
       icon: icone(c?.icone),
       cor: Color(c?.cor ?? Cores.roxo.toARGB32()),
       titulo: titulo,
@@ -281,7 +382,10 @@ class LinhaMovimento extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
         child: Row(
           children: [
-            IconeCirculo(icon, cor, solido: true, tamanho: 44),
+            if (emoji != null)
+              EmojiAvatar(emoji!, cor, tamanho: 46)
+            else
+              IconeCirculo(icon, cor, solido: true, tamanho: 46),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -305,9 +409,10 @@ class LinhaMovimento extends StatelessWidget {
             ),
             ?etiqueta,
             const SizedBox(width: 8),
-            Text(
-              '${entrada ? '+' : '−'} ${mt(valor)}',
-              style: TextStyle(
+            NumeroAnimado(
+              valor,
+              formato: (v) => '${entrada ? '+' : '−'} ${mt(v)}',
+              estilo: TextStyle(
                 fontWeight: FontWeight.w800,
                 fontSize: 15,
                 color: entrada ? Cores.verde : cs.onSurface,
@@ -322,9 +427,9 @@ class LinhaMovimento extends StatelessWidget {
 
 /// Mensagem para listas vazias.
 class EstadoVazio extends StatelessWidget {
-  final IconData icon;
+  final String emoji;
   final String texto;
-  const EstadoVazio(this.icon, this.texto, {super.key});
+  const EstadoVazio(this.emoji, this.texto, {super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -333,8 +438,19 @@ class EstadoVazio extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
       child: Column(
         children: [
-          IconeCirculo(icon, cs.primary, tamanho: 56),
-          const SizedBox(height: 12),
+          Flutuar(
+            child: Container(
+              width: 72,
+              height: 72,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: cs.primary.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Text(emoji, style: const TextStyle(fontSize: 34)),
+            ),
+          ),
+          const SizedBox(height: 14),
           Text(
             texto,
             textAlign: TextAlign.center,
@@ -478,11 +594,35 @@ Future<int?> pedirValor(
 void snack(BuildContext context, String texto, {SnackBarAction? acao, int segundos = 3}) {
   final m = ScaffoldMessenger.of(context);
   m.hideCurrentSnackBar();
+  final duracao = Duration(seconds: segundos);
   m.showSnackBar(
     SnackBar(
-      content: Text(texto),
+      // Com "DESFAZER", uma barra fina mostra o tempo que falta.
+      content: acao == null
+          ? Text(texto)
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(texto),
+                const SizedBox(height: 8),
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 1, end: 0),
+                  duration: duracao,
+                  builder: (_, v, _) => ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: v,
+                      minHeight: 3,
+                      color: Cores.lilasForte,
+                      backgroundColor: Colors.white12,
+                    ),
+                  ),
+                ),
+              ],
+            ),
       action: acao,
-      duration: Duration(seconds: segundos),
+      duration: duracao,
     ),
   );
 }
@@ -500,11 +640,13 @@ class SeletorCor extends StatelessWidget {
       runSpacing: 10,
       children: [
         for (final c in Cores.paleta)
-          GestureDetector(
+          Pressionavel(
             onTap: () => onChanged(c.toARGB32()),
-            child: Container(
-              width: 40,
-              height: 40,
+            child: AnimatedContainer(
+              duration: Mov.medio,
+              curve: Curves.easeOutBack,
+              width: c.toARGB32() == cor ? 46 : 40,
+              height: c.toARGB32() == cor ? 46 : 40,
               decoration: BoxDecoration(
                 color: c,
                 shape: BoxShape.circle,
@@ -516,7 +658,7 @@ class SeletorCor extends StatelessWidget {
                 ),
               ),
               child: c.toARGB32() == cor
-                  ? const Icon(Icons.check_rounded, color: Colors.white, size: 20)
+                  ? const Icon(PhosphorIconsBold.check, color: Colors.white, size: 20)
                   : null,
             ),
           ),
@@ -525,30 +667,93 @@ class SeletorCor extends StatelessWidget {
   }
 }
 
-/// Seletor de ícone.
-class SeletorIcone extends StatelessWidget {
-  final String icone;
+/// Emojis disponíveis para categorias, botões e metas, agrupados por tema.
+const emojisDisponiveis = [
+  '🏠',
+  '💡',
+  '💧',
+  '🔥',
+  '🚌',
+  '🚐',
+  '🚕',
+  '🏍️',
+  '⛽',
+  '✈️',
+  '🍔',
+  '🥖',
+  '🍕',
+  '🍗',
+  '🍚',
+  '🥤',
+  '🧃',
+  '☕',
+  '🍰',
+  '🛒',
+  '📶',
+  '📱',
+  '💻',
+  '🎧',
+  '🎮',
+  '🎬',
+  '⚽',
+  '🎉',
+  '👕',
+  '👟',
+  '💄',
+  '💈',
+  '📚',
+  '✏️',
+  '🎓',
+  '💊',
+  '🩺',
+  '🎁',
+  '💼',
+  '🛠️',
+  '🐷',
+  '💰',
+  '🎯',
+  '⭐',
+  '🚀',
+  '🏖️',
+  '❤️',
+  '📦',
+  '📌',
+  '🧾',
+];
+
+/// Seletor de emoji (grelha).
+class SeletorEmoji extends StatelessWidget {
+  final String emoji;
   final int cor;
   final ValueChanged<String> onChanged;
-  const SeletorIcone({super.key, required this.icone, required this.cor, required this.onChanged});
+  const SeletorEmoji({super.key, required this.emoji, required this.cor, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
     return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+      spacing: 6,
+      runSpacing: 6,
       children: [
-        for (final e in icones.entries)
-          GestureDetector(
-            onTap: () => onChanged(e.key),
-            child: Container(
+        for (final e in emojisDisponiveis)
+          Pressionavel(
+            onTap: () => onChanged(e),
+            child: AnimatedContainer(
+              duration: Mov.medio,
+              curve: Curves.easeOutBack,
               width: 46,
               height: 46,
+              alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: e.key == icone ? Color(cor) : Color(cor).withValues(alpha: 0.1),
-                shape: BoxShape.circle,
+                borderRadius: BorderRadius.circular(14),
+                color: e == emoji ? Color(cor).withValues(alpha: 0.22) : Colors.transparent,
+                border: Border.all(color: e == emoji ? Color(cor) : Colors.transparent, width: 2),
               ),
-              child: Icon(e.value, color: e.key == icone ? Colors.white : Color(cor), size: 22),
+              child: AnimatedScale(
+                scale: e == emoji ? 1.15 : 1,
+                duration: Mov.medio,
+                curve: Curves.easeOutBack,
+                child: Text(e, style: const TextStyle(fontSize: 24)),
+              ),
             ),
           ),
       ],
@@ -570,7 +775,6 @@ class SeletorCategoria extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -579,11 +783,7 @@ class SeletorCategoria extends StatelessWidget {
           ChoiceChip(
             selected: c.id == selecionada,
             onSelected: (_) => onChanged(c.id!),
-            avatar: Icon(
-              icone(c.icone),
-              size: 18,
-              color: c.id == selecionada ? cs.onPrimary : Color(c.cor),
-            ),
+            avatar: Text(c.emoji, style: const TextStyle(fontSize: 16)),
             label: Text(c.nome),
           ),
       ],
@@ -608,9 +808,9 @@ Future<String?> pedirMotivoInternet(
             const SizedBox(height: 18),
             Row(
               children: [
-                Expanded(child: _BotaoMotivo('trabalho', 'Trabalho', Icons.work_rounded)),
+                Expanded(child: Surgir(child: _BotaoMotivo('trabalho', 'Trabalho', '💼'))),
                 const SizedBox(width: 12),
-                Expanded(child: _BotaoMotivo('lazer', 'Lazer', Icons.sports_esports_rounded)),
+                Expanded(child: Surgir(indice: 1, child: _BotaoMotivo('lazer', 'Lazer', '🎮'))),
               ],
             ),
           ],
@@ -623,35 +823,42 @@ Future<String?> pedirMotivoInternet(
 class _BotaoMotivo extends StatelessWidget {
   final String valor;
   final String rotulo;
-  final IconData icon;
-  const _BotaoMotivo(this.valor, this.rotulo, this.icon);
+  final String emoji;
+  const _BotaoMotivo(this.valor, this.rotulo, this.emoji);
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Material(
-      color: valor == 'trabalho' ? cs.primary : cs.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(22),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(22),
-        onTap: () => Navigator.pop(context, valor),
-        child: SizedBox(
-          height: 110,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 34, color: valor == 'trabalho' ? cs.onPrimary : cs.primary),
-              const SizedBox(height: 8),
-              Text(
-                rotulo,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: valor == 'trabalho' ? cs.onPrimary : cs.onSurface,
-                ),
+    final principal = valor == 'trabalho';
+    return Pressionavel(
+      onTap: () => Navigator.pop(context, valor),
+      child: Container(
+        height: 120,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          color: principal ? null : cs.surfaceContainerHighest,
+          gradient: principal
+              ? const LinearGradient(
+                  colors: [Color(0xFF8A63FF), Cores.roxo],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                )
+              : null,
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(emoji, style: const TextStyle(fontSize: 38)),
+            const SizedBox(height: 8),
+            Text(
+              rotulo,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: principal ? Colors.white : cs.onSurface,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

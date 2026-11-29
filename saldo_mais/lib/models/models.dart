@@ -1,6 +1,12 @@
 // Modelos de dados do Saldo+. Cada classe corresponde a uma tabela SQLite.
 // Todos os valores em dinheiro são inteiros (Meticais), sem casas decimais.
 
+/// Emoji guardado ou o padrão, se estiver vazio.
+String _emoji(Object? v, String padrao) {
+  final t = (v as String?)?.trim() ?? '';
+  return t.isEmpty ? padrao : t;
+}
+
 /// Tipos de categoria.
 class TipoCategoria {
   static const fixa = 'fixa';
@@ -97,6 +103,7 @@ class Categoria {
   final int limiteDiario; // 0 = sem limite
   final bool ativa;
   final String? sistema;
+  final String emoji;
 
   Categoria({
     this.id,
@@ -108,6 +115,7 @@ class Categoria {
     this.limiteDiario = 0,
     this.ativa = true,
     this.sistema,
+    this.emoji = '📦',
   });
 
   bool get isInternet => sistema == Sistema.internet;
@@ -122,6 +130,7 @@ class Categoria {
     limiteDiario: (m['limite_diario'] as int?) ?? 0,
     ativa: (m['ativa'] as int) == 1,
     sistema: m['sistema'] as String?,
+    emoji: _emoji(m['emoji'], '📦'),
   );
 
   Map<String, Object?> toMap() => {
@@ -134,6 +143,7 @@ class Categoria {
     'limite_diario': limiteDiario,
     'ativa': ativa ? 1 : 0,
     'sistema': sistema,
+    'emoji': emoji,
   };
 
   Categoria copyWith({
@@ -144,6 +154,7 @@ class Categoria {
     int? limiteMensal,
     int? limiteDiario,
     bool? ativa,
+    String? emoji,
   }) => Categoria(
     id: id,
     nome: nome ?? this.nome,
@@ -154,6 +165,7 @@ class Categoria {
     limiteDiario: limiteDiario ?? this.limiteDiario,
     ativa: ativa ?? this.ativa,
     sistema: sistema,
+    emoji: emoji ?? this.emoji,
   );
 }
 
@@ -231,6 +243,7 @@ class BotaoRapido {
   final int categoriaId;
   final int ordem;
   final int cor;
+  final String emoji;
 
   BotaoRapido({
     this.id,
@@ -239,6 +252,7 @@ class BotaoRapido {
     required this.categoriaId,
     required this.ordem,
     required this.cor,
+    this.emoji = '📌',
   });
 
   factory BotaoRapido.fromMap(Map<String, Object?> m) => BotaoRapido(
@@ -248,6 +262,7 @@ class BotaoRapido {
     categoriaId: m['categoria_id'] as int,
     ordem: m['ordem'] as int,
     cor: m['cor'] as int,
+    emoji: _emoji(m['emoji'], '📌'),
   );
 
   Map<String, Object?> toMap() => {
@@ -257,6 +272,7 @@ class BotaoRapido {
     'categoria_id': categoriaId,
     'ordem': ordem,
     'cor': cor,
+    'emoji': emoji,
   };
 }
 
@@ -268,6 +284,7 @@ class Meta {
   final DateTime? dataAlvo;
   final String icone;
   final bool concluida;
+  final String emoji;
 
   Meta({
     this.id,
@@ -277,6 +294,7 @@ class Meta {
     this.dataAlvo,
     this.icone = 'estrela',
     this.concluida = false,
+    this.emoji = '🎯',
   });
 
   int get falta => (valorAlvo - valorAtual).clamp(0, valorAlvo);
@@ -300,6 +318,7 @@ class Meta {
     dataAlvo: m['data_alvo'] == null ? null : DateTime.parse(m['data_alvo'] as String),
     icone: (m['icone'] as String?) ?? 'estrela',
     concluida: (m['concluida'] as int) == 1,
+    emoji: _emoji(m['emoji'], '🎯'),
   );
 
   Map<String, Object?> toMap() => {
@@ -310,6 +329,7 @@ class Meta {
     'data_alvo': dataAlvo?.toIso8601String(),
     'icone': icone,
     'concluida': concluida ? 1 : 0,
+    'emoji': emoji,
   };
 }
 

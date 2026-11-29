@@ -1,6 +1,9 @@
 // Entradas de dinheiro (4.4): salário (com "Separar para mim" obrigatório),
 // dinheiro extra com destino, e histórico de entradas do mês.
 import 'package:material_ui/material_ui.dart';
+
+import '../theme/phosphor.dart';
+
 import 'package:provider/provider.dart';
 
 import '../models/models.dart';
@@ -167,10 +170,7 @@ class _SalarioScreenState extends State<SalarioScreen> {
         child: Column(
           children: [
             if (s.fixasMes.isEmpty)
-              const EstadoVazio(
-                Icons.receipt_long_rounded,
-                'Não tens despesas fixas configuradas.',
-              ),
+              const EstadoVazio('🧾', 'Não tens despesas fixas configuradas.'),
             for (final f in s.fixasMes)
               LinhaMovimento(
                 icon: icone(s.catPorId[f.categoriaId]?.icone),
@@ -198,7 +198,7 @@ class _SalarioScreenState extends State<SalarioScreen> {
         gradiente: const LinearGradient(colors: [Cores.lilas, Cores.lilasMedio]),
         child: Row(
           children: [
-            const IconeCirculo(Icons.savings_rounded, Cores.roxo, solido: true),
+            const IconeCirculo(PhosphorIconsBold.piggyBank, Cores.roxo, solido: true),
             const SizedBox(width: 14),
             const Expanded(
               child: Text(
@@ -226,7 +226,7 @@ class _SalarioScreenState extends State<SalarioScreen> {
       FilledButton.icon(
         style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
         onPressed: () => _separar(false),
-        icon: const Icon(Icons.lock_rounded),
+        icon: const Icon(PhosphorIconsBold.lock),
         label: const Text('Separar agora'),
       ),
       const SizedBox(height: 10),
@@ -288,12 +288,12 @@ class PlanoMes extends StatelessWidget {
     final previstoC = comida * dias;
     final sobra = s.livre - previstoT - previstoC - netMax;
     final linhas = [
-      (Icons.home_rounded, 'Casa e fixas', fixas),
-      (Icons.savings_rounded, 'Reserva', s.reservaMes),
-      (Icons.flag_rounded, 'Metas', s.metasMes),
-      (Icons.directions_bus_rounded, 'Transporte previsto ($dias dias)', previstoT),
-      (Icons.restaurant_rounded, 'Comida prevista', previstoC),
-      (Icons.wifi_rounded, 'Internet (máximo)', netMax),
+      (PhosphorIconsFill.house, 'Casa e fixas', fixas),
+      (PhosphorIconsBold.piggyBank, 'Reserva', s.reservaMes),
+      (PhosphorIconsBold.flag, 'Metas', s.metasMes),
+      (PhosphorIconsBold.bus, 'Transporte previsto ($dias dias)', previstoT),
+      (PhosphorIconsBold.forkKnife, 'Comida prevista', previstoC),
+      (PhosphorIconsBold.wifiHigh, 'Internet (máximo)', netMax),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -441,10 +441,10 @@ class _ExtraScreenState extends State<ExtraScreen> {
       }
     }
     final opcoes = [
-      ('reserva', 'Guardar na reserva', Icons.savings_rounded),
-      ('meta', 'Pôr numa meta', Icons.flag_rounded),
-      ('mes', 'Usar no mês', Icons.account_balance_wallet_rounded),
-      ('dividir', 'Dividir', Icons.call_split_rounded),
+      ('reserva', 'Guardar na reserva', PhosphorIconsBold.piggyBank),
+      ('meta', 'Pôr numa meta', PhosphorIconsBold.flag),
+      ('mes', 'Usar no mês', PhosphorIconsFill.wallet),
+      ('dividir', 'Dividir', PhosphorIconsBold.arrowsSplit),
     ];
     return Scaffold(
       appBar: AppBar(
@@ -452,7 +452,7 @@ class _ExtraScreenState extends State<ExtraScreen> {
         actions: [
           IconButton(
             tooltip: 'Entradas do mês',
-            icon: const Icon(Icons.history_rounded),
+            icon: const Icon(PhosphorIconsBold.clockCounterClockwise),
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const EntradasMesScreen()),
@@ -622,7 +622,7 @@ class EntradasMesScreen extends StatelessWidget {
           Cartao(
             child: Row(
               children: [
-                const IconeCirculo(Icons.south_west_rounded, Cores.verde, solido: true),
+                const IconeCirculo(PhosphorIconsBold.arrowDownLeft, Cores.verde, solido: true),
                 const SizedBox(width: 14),
                 const Expanded(
                   child: Text('Total recebido', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -639,7 +639,7 @@ class EntradasMesScreen extends StatelessWidget {
             Cartao(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               child: LinhaMovimento(
-                icon: Icons.redo_rounded,
+                icon: PhosphorIconsBold.arrowBendUpRight,
                 cor: Cores.roxoEscuro,
                 titulo: 'Transitado do mês anterior',
                 subtitulo: dataCurta(s.mes.inicio),
@@ -651,16 +651,16 @@ class EntradasMesScreen extends StatelessWidget {
           Cartao(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             child: s.entradasMes.isEmpty
-                ? const EstadoVazio(Icons.payments_rounded, 'Ainda não há entradas este mês.')
+                ? const EstadoVazio('💸', 'Ainda não há entradas este mês.')
                 : Column(
                     children: [
                       for (final e in s.entradasMes)
                         LinhaMovimento(
                           icon: e.tipo == TipoEntrada.salario
-                              ? Icons.payments_rounded
+                              ? PhosphorIconsBold.money
                               : e.tipo == TipoEntrada.extra
-                              ? Icons.add_card_rounded
-                              : Icons.savings_rounded,
+                              ? PhosphorIconsBold.coins
+                              : PhosphorIconsBold.piggyBank,
                           cor: Cores.verde,
                           titulo: e.descricao.isEmpty ? nomes[e.tipo]! : e.descricao,
                           subtitulo: '${nomes[e.tipo]} · ${dataCurta(e.data)}',
@@ -687,12 +687,12 @@ Future<void> editarEntrada(BuildContext context, AppState s, Entrada e) async {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.edit_rounded),
+              leading: const Icon(PhosphorIconsBold.pencilSimple),
               title: const Text('Alterar valor'),
               onTap: () => Navigator.pop(c, 'editar'),
             ),
             ListTile(
-              leading: const Icon(Icons.delete_rounded, color: Cores.vermelho),
+              leading: const Icon(PhosphorIconsBold.trash, color: Cores.vermelho),
               title: const Text('Apagar entrada'),
               onTap: () => Navigator.pop(c, 'apagar'),
             ),

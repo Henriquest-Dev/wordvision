@@ -1,5 +1,8 @@
 // Despesas fixas (4.5): estado pago/por pagar do mês e configuração das fixas.
 import 'package:material_ui/material_ui.dart';
+
+import '../theme/phosphor.dart';
+
 import 'package:provider/provider.dart';
 
 import '../models/models.dart';
@@ -30,7 +33,7 @@ class FixasScreen extends StatelessWidget {
                 cor: Cores.lilas,
                 child: Row(
                   children: [
-                    const IconeCirculo(Icons.receipt_long_rounded, Cores.roxo, solido: true),
+                    const IconeCirculo(PhosphorIconsBold.receipt, Cores.roxo, solido: true),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
@@ -61,7 +64,7 @@ class FixasScreen extends StatelessWidget {
                     ? Column(
                         children: [
                           const EstadoVazio(
-                            Icons.event_note_rounded,
+                            '🗓️',
                             'As despesas fixas são separadas quando registas o salário.',
                           ),
                           TextButton(onPressed: s.gerarFixas, child: const Text('Separar agora')),
@@ -106,17 +109,17 @@ class FixasScreen extends StatelessWidget {
               Cartao(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 child: config.isEmpty
-                    ? const EstadoVazio(Icons.add_task_rounded, 'Sem despesas fixas configuradas.')
+                    ? const EstadoVazio('📝', 'Sem despesas fixas configuradas.')
                     : Column(
                         children: [
                           for (final d in config)
                             ListTile(
-                              leading: const Icon(Icons.repeat_rounded),
+                              leading: const Icon(PhosphorIconsBold.repeat),
                               title: Text(d.nome),
                               subtitle: Text(
                                 '${mt(d.valor)} · ${d.diaVencimento == 0 ? 'no dia do salário' : 'vence dia ${d.diaVencimento}'}',
                               ),
-                              trailing: const Icon(Icons.edit_rounded, size: 20),
+                              trailing: const Icon(PhosphorIconsBold.pencilSimple, size: 20),
                               onTap: () => editarFixa(context, s, d),
                             ),
                         ],

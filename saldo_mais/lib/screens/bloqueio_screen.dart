@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/phosphor.dart';
+
 import '../theme/app_theme.dart';
 
 /// O PIN nunca é guardado em texto: guarda-se apenas o hash.
@@ -130,11 +132,11 @@ class _BloqueioScreenState extends State<BloqueioScreen> {
     VoidCallback? acao;
     if (t == 'bio') {
       if (widget.biometria) {
-        filho = const Icon(Icons.fingerprint_rounded, color: Colors.white, size: 30);
+        filho = const Icon(PhosphorIconsBold.fingerprint, color: Colors.white, size: 30);
         acao = _bio;
       }
     } else if (t == '<') {
-      filho = const Icon(Icons.backspace_rounded, color: Colors.white);
+      filho = const Icon(PhosphorIconsBold.backspace, color: Colors.white);
       acao = () => setState(() => pin = pin.isEmpty ? '' : pin.substring(0, pin.length - 1));
     } else {
       filho = Text(

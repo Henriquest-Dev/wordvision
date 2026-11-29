@@ -4,10 +4,14 @@ import 'dart:async';
 
 import 'package:home_widget/home_widget.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../theme/phosphor.dart';
+
 import 'package:provider/provider.dart';
 
 import '../services/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/animacoes.dart';
 import '../widgets/comuns.dart';
 import '../widgets/registo.dart';
 import 'entradas_screen.dart';
@@ -66,42 +70,39 @@ class _HomeShellState extends State<HomeShell> {
     sepOrcamento = sep;
   });
 
+  bool _menuAberto = false;
+
   Future<void> _menuMais() async {
     final s = context.read<AppState>();
-    final opcoes = [
+    final opcoes = <(String, String, String, Future<void> Function())>[
       (
-        Icons.edit_note_rounded,
+        '✍️',
         'Gasto manual',
         'Valor, categoria e descrição',
         () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GastoFormScreen())),
       ),
       (
-        Icons.wifi_rounded,
+        '📶',
         'Pacote de internet',
         'Com motivo e Modo Pausa',
         () => Navigator.push(context, MaterialPageRoute(builder: (_) => const InternetScreen())),
       ),
+      ('💰', 'Recebi salário', 'Separa fixas e reserva', () => abrirSalario(context)),
       (
-        Icons.payments_rounded,
-        'Recebi salário',
-        'Separa fixas e reserva',
-        () => abrirSalario(context),
-      ),
-      (
-        Icons.add_card_rounded,
+        '🪙',
         'Recebi dinheiro extra',
         'Reserva, meta ou mês',
         () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExtraScreen())),
       ),
       (
-        Icons.flag_rounded,
+        '🎯',
         'Depositar numa meta',
-        null,
+        'Aproxima-te do teu objetivo',
         () async {
           final ativas = s.metas.where((m) => !m.concluida).toList();
           if (ativas.isEmpty) {
             _abrirOrcamento(1);
-            snack(context, 'Cria primeiro uma meta.');
+            snack(context, 'Cria primeiro uma meta 🎯');
             return;
           }
           if (ativas.length == 1) return depositarMeta(context, ativas.first);
@@ -113,7 +114,7 @@ class _HomeShellState extends State<HomeShell> {
                 children: [
                   for (var i = 0; i < ativas.length; i++)
                     ListTile(
-                      leading: const Icon(Icons.flag_rounded),
+                      leading: Text(ativas[i].emoji, style: const TextStyle(fontSize: 26)),
                       title: Text(ativas[i].nome),
                       onTap: () => Navigator.pop(c, i),
                     ),
@@ -125,6 +126,7 @@ class _HomeShellState extends State<HomeShell> {
         },
       ),
     ];
+    setState(() => _menuAberto = true);
     final escolha = await showModalBottomSheet<int>(
       context: context,
       builder: (c) => SafeArea(
@@ -135,25 +137,63 @@ class _HomeShellState extends State<HomeShell> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Padding(
-                padding: EdgeInsets.fromLTRB(8, 0, 8, 8),
+                padding: EdgeInsets.fromLTRB(8, 0, 8, 10),
                 child: Text(
                   'O que queres registar?',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900),
                 ),
               ),
               for (var i = 0; i < opcoes.length; i++)
-                ListTile(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  leading: IconeCirculo(opcoes[i].$1, Cores.roxo, tamanho: 42),
-                  title: Text(opcoes[i].$2, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: opcoes[i].$3 == null ? null : Text(opcoes[i].$3!),
-                  onTap: () => Navigator.pop(c, i),
+                Surgir(
+                  indice: i,
+                  deslocamento: 26,
+                  child: Pressionavel(
+                    escala: 0.97,
+                    onTap: () => Navigator.pop(c, i),
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: Theme.of(c).colorScheme.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Row(
+                        children: [
+                          EmojiAvatar(opcoes[i].$1, Cores.roxo, tamanho: 46),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  opcoes[i].$2,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15.5,
+                                  ),
+                                ),
+                                Text(
+                                  opcoes[i].$3,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: Theme.of(c).colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(PhosphorIconsBold.caretRight, size: 18),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
             ],
           ),
         ),
       ),
     );
+    if (mounted) setState(() => _menuAberto = false);
     if (escolha != null && mounted) await opcoes[escolha].$4();
   }
 
@@ -166,6 +206,14 @@ class _HomeShellState extends State<HomeShell> {
         if (mounted) celebrarConquistas(context);
       });
     }
+    // Aviso único de arranque (dados recuperados ou reparados).
+    if (s.avisoArranque != null) {
+      final aviso = s.avisoArranque!;
+      s.avisoArranque = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) snack(context, '🛡️ $aviso', segundos: 6);
+      });
+    }
     final paginas = [
       const HojeScreen(),
       OrcamentoScreen(key: ValueKey('orc$sepOrcamento'), separadorInicial: sepOrcamento),
@@ -175,11 +223,13 @@ class _HomeShellState extends State<HomeShell> {
     return Scaffold(
       extendBody: true,
       body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 180),
+        duration: Mov.medio,
+        switchInCurve: Curves.easeOutCubic,
+        transitionBuilder: transicaoSeparador,
         child: KeyedSubtree(key: ValueKey(aba), child: paginas[aba]),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      floatingActionButton: _BotaoCentral(onTap: _menuMais),
+      floatingActionButton: _BotaoCentral(onTap: _menuMais, aberto: _menuAberto),
       bottomNavigationBar: _BarraNavegacao(
         atual: aba,
         onTap: (i) => setState(() {
@@ -192,37 +242,62 @@ class _HomeShellState extends State<HomeShell> {
 }
 
 /// Botão "+" redondo em roxo, encaixado no centro da barra.
+/// Roda 45° (vira "×") enquanto o menu está aberto e pulsa um halo suave.
 class _BotaoCentral extends StatelessWidget {
   final VoidCallback onTap;
-  const _BotaoCentral({required this.onTap});
+  final bool aberto;
+  const _BotaoCentral({required this.onTap, required this.aberto});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 66,
-      height: 66,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: const LinearGradient(
-          colors: [Color(0xFF8A63FF), Cores.roxo],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Cores.roxo.withValues(alpha: 0.45),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: const Icon(Icons.add_rounded, color: Colors.white, size: 34),
+    return Pressionavel(
+      escala: 0.9,
+      onTap: onTap,
+      child: SizedBox(
+        width: 70,
+        height: 70,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Pulsar(
+              ativo: !aberto,
+              escala: 1.14,
+              periodo: const Duration(milliseconds: 2200),
+              child: Container(
+                width: 66,
+                height: 66,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Cores.roxo.withValues(alpha: 0.18),
+                ),
+              ),
+            ),
+            Container(
+              width: 62,
+              height: 62,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF8A63FF), Cores.roxo],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Cores.roxo.withValues(alpha: 0.45),
+                    blurRadius: 18,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: AnimatedRotation(
+                turns: aberto ? 0.125 : 0,
+                duration: Mov.medio,
+                curve: Curves.easeOutBack,
+                child: const Icon(PhosphorIconsBold.plus, color: Colors.white, size: 30),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -230,49 +305,68 @@ class _BotaoCentral extends StatelessWidget {
 }
 
 /// Barra inferior branca com recorte para o botão central.
+/// O separador ativo tem uma pílula que desliza até ele e o ícone salta.
 class _BarraNavegacao extends StatelessWidget {
   final int atual;
   final ValueChanged<int> onTap;
   const _BarraNavegacao({required this.atual, required this.onTap});
 
+  static const _itens = [
+    (PhosphorIconsFill.house, PhosphorIconsBold.house, 'Hoje'),
+    (PhosphorIconsFill.wallet, PhosphorIconsBold.wallet, 'Orçamento'),
+    (PhosphorIconsFill.chartBar, PhosphorIconsBold.chartBar, 'Resumo'),
+    (PhosphorIconsFill.userCircle, PhosphorIconsBold.userCircle, 'Mais'),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final itens = [
-      (Icons.home_rounded, Icons.home_outlined, 'Hoje'),
-      (Icons.account_balance_wallet_rounded, Icons.account_balance_wallet_outlined, 'Orçamento'),
-      (Icons.insert_chart_rounded, Icons.insert_chart_outlined_rounded, 'Resumo'),
-      (Icons.person_rounded, Icons.person_outline_rounded, 'Mais'),
-    ];
     Widget item(int i) {
       final sel = i == atual;
       return Expanded(
-        child: InkResponse(
-          onTap: () => onTap(i),
-          radius: 36,
-          child: Semantics(
-            label: itens[i].$3,
-            selected: sel,
-            button: true,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  sel ? itens[i].$1 : itens[i].$2,
-                  size: 27,
-                  color: sel ? cs.primary : cs.onSurfaceVariant,
-                ),
-                const SizedBox(height: 4),
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  width: sel ? 18 : 0,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: cs.primary,
-                    borderRadius: BorderRadius.circular(4),
+        child: Semantics(
+          label: _itens[i].$3,
+          selected: sel,
+          button: true,
+          child: Pressionavel(
+            escala: 0.85,
+            onTap: () => onTap(i),
+            child: SizedBox(
+              height: 64,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AnimatedContainer(
+                    duration: Mov.medio,
+                    curve: Curves.easeOutBack,
+                    padding: EdgeInsets.symmetric(horizontal: sel ? 16 : 8, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: sel ? cs.primary.withValues(alpha: 0.14) : Colors.transparent,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Saltitar(
+                      gatilho: sel,
+                      amplitude: 0.22,
+                      child: Icon(
+                        sel ? _itens[i].$1 : _itens[i].$2,
+                        size: 25,
+                        color: sel ? cs.primary : cs.onSurfaceVariant,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 3),
+                  AnimatedDefaultTextStyle(
+                    duration: Mov.medio,
+                    style: TextStyle(
+                      fontFamily: 'Roboto',
+                      fontSize: 11,
+                      fontWeight: sel ? FontWeight.w800 : FontWeight.w600,
+                      color: sel ? cs.primary : cs.onSurfaceVariant,
+                    ),
+                    child: Text(_itens[i].$3),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -292,13 +386,13 @@ class _BarraNavegacao extends StatelessWidget {
       child: ClipRRect(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         child: BottomAppBar(
-          height: 74,
+          height: 78,
           color: cs.surface,
           surfaceTintColor: Colors.transparent,
           shape: const CircularNotchedRectangle(),
-          notchMargin: 9,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Row(children: [item(0), item(1), const SizedBox(width: 84), item(2), item(3)]),
+          notchMargin: 8,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(children: [item(0), item(1), const SizedBox(width: 80), item(2), item(3)]),
         ),
       ),
     );

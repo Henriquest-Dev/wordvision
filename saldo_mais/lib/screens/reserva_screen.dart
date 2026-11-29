@@ -1,5 +1,8 @@
 // Reserva de emergência (4.9): saldo, meta opcional e histórico.
 import 'package:material_ui/material_ui.dart';
+
+import '../theme/phosphor.dart';
+
 import 'package:provider/provider.dart';
 
 import '../models/models.dart';
@@ -34,13 +37,13 @@ class ReservaView extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.shield_rounded, color: Colors.white70),
+                      const Icon(PhosphorIconsBold.shieldCheck, color: Colors.white70),
                       const SizedBox(width: 8),
                       const Text('A tua reserva', style: TextStyle(color: Colors.white70)),
                       const Spacer(),
                       IconButton(
                         tooltip: 'Meta da reserva',
-                        icon: const Icon(Icons.flag_rounded, color: Colors.white),
+                        icon: const Icon(PhosphorIconsBold.flag, color: Colors.white),
                         onPressed: () async {
                           final v = await pedirValor(
                             context,
@@ -87,7 +90,7 @@ class ReservaView extends StatelessWidget {
                       );
                       if (v != null) await s.depositarReserva(v, 'Depósito');
                     },
-                    icon: const Icon(Icons.add_rounded),
+                    icon: const Icon(PhosphorIconsBold.plus),
                     label: const Text('Guardar'),
                   ),
                 ),
@@ -96,7 +99,7 @@ class ReservaView extends StatelessWidget {
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                     onPressed: s.saldoReserva <= 0 ? null : () => _retirar(context, s),
-                    icon: const Icon(Icons.remove_rounded),
+                    icon: const Icon(PhosphorIconsBold.minus),
                     label: const Text('Retirar'),
                   ),
                 ),
@@ -107,7 +110,7 @@ class ReservaView extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               child: movs.isEmpty
                   ? const EstadoVazio(
-                      Icons.savings_rounded,
+                      '🐷',
                       'A reserva enche-se no dia do salário, com o passo "Separar para mim".',
                     )
                   : Column(
@@ -115,8 +118,8 @@ class ReservaView extends StatelessWidget {
                         for (final m in movs)
                           LinhaMovimento(
                             icon: m.valor >= 0
-                                ? Icons.south_west_rounded
-                                : Icons.north_east_rounded,
+                                ? PhosphorIconsBold.arrowDownLeft
+                                : PhosphorIconsBold.arrowUpRight,
                             cor: m.valor >= 0 ? Cores.verde : Cores.vermelho,
                             titulo: m.motivo.isEmpty
                                 ? (m.valor >= 0 ? 'Depósito' : 'Retirada')

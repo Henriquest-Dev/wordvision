@@ -1,6 +1,9 @@
 // Definições (4.16).
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../theme/phosphor.dart';
+
 import 'package:provider/provider.dart';
 
 import '../models/models.dart';
@@ -9,7 +12,9 @@ import '../services/backup.dart';
 import '../services/dados_teste.dart';
 import '../utils/formato.dart';
 import '../widgets/comuns.dart';
+import '../services/integridade.dart';
 import 'bloqueio_screen.dart';
+import 'dados_screen.dart';
 import 'botoes_screen.dart';
 import 'fixas_screen.dart';
 import 'internet_screen.dart';
@@ -71,7 +76,7 @@ class DefinicoesScreen extends StatelessWidget {
       leading: Icon(i, color: cs.primary),
       title: Text(t),
       subtitle: sub == null ? null : Text(sub),
-      trailing: const Icon(Icons.chevron_right_rounded),
+      trailing: const Icon(PhosphorIconsBold.caretRight),
       onTap: onTap,
     );
 
@@ -93,19 +98,19 @@ class DefinicoesScreen extends StatelessWidget {
         children: [
           grupo('Perfil e rendimento', [
             tile(
-              Icons.person_rounded,
+              PhosphorIconsFill.userCircle,
               'Nome',
               c.nome.isEmpty ? '—' : c.nome,
               () => texto('nome', 'Nome'),
             ),
             tile(
-              Icons.payments_rounded,
+              PhosphorIconsBold.money,
               'Salário',
               mt(c.salario, forcar: true),
               () => valor('salario', 'Salário'),
             ),
             tile(
-              Icons.event_rounded,
+              PhosphorIconsBold.calendarBlank,
               'Dia do salário',
               'Dia ${c.diaSalario} de cada mês',
               () async {
@@ -118,7 +123,7 @@ class DefinicoesScreen extends StatelessWidget {
               },
             ),
             tile(
-              Icons.receipt_long_rounded,
+              PhosphorIconsBold.receipt,
               'Despesas fixas',
               null,
               () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FixasScreen())),
@@ -145,19 +150,19 @@ class DefinicoesScreen extends StatelessWidget {
               ),
             ),
             tile(
-              Icons.directions_bus_rounded,
+              PhosphorIconsBold.bus,
               'Transporte por dia de aulas',
               mt(s.catTransporte?.limiteDiario ?? c.transporteDia, forcar: true),
               () => limiteDiario(s.catTransporte, 'transporte_dia', 'Transporte por dia'),
             ),
             tile(
-              Icons.restaurant_rounded,
+              PhosphorIconsBold.forkKnife,
               'Comida fora por dia',
               mt(s.catComida?.limiteDiario ?? c.comidaDia, forcar: true),
               () => limiteDiario(s.catComida, 'comida_dia', 'Comida por dia'),
             ),
             tile(
-              Icons.wifi_rounded,
+              PhosphorIconsBold.wifiHigh,
               'Limites de internet',
               '${plural(c.internetDiaPacotes, 'pacote', 'pacotes')}/dia · ${mt(s.limiteNetMes, forcar: true)}/mês',
               () => Navigator.push(
@@ -166,7 +171,7 @@ class DefinicoesScreen extends StatelessWidget {
               ),
             ),
             tile(
-              Icons.touch_app_rounded,
+              PhosphorIconsBold.handTap,
               'Botões rápidos',
               '${s.botoes.length} de $maxBotoes',
               () =>
@@ -184,20 +189,20 @@ class DefinicoesScreen extends StatelessWidget {
             ),
             if (c.texto('reserva_modo') == 'pct')
               tile(
-                Icons.percent_rounded,
+                PhosphorIconsBold.percent,
                 'Percentagem do salário',
                 '${c.inteiro('reserva_pct')}%',
                 () => valor('reserva_pct', 'Percentagem (%)'),
               )
             else
               tile(
-                Icons.savings_rounded,
+                PhosphorIconsBold.piggyBank,
                 'Valor por salário',
                 mt(c.inteiro('reserva_valor'), forcar: true),
                 () => valor('reserva_valor', 'Valor para a reserva'),
               ),
             tile(
-              Icons.flag_rounded,
+              PhosphorIconsBold.flag,
               'Meta da reserva',
               mt(c.inteiro('reserva_meta'), forcar: true),
               () => valor('reserva_meta', 'Meta da reserva'),
@@ -242,14 +247,14 @@ class DefinicoesScreen extends StatelessWidget {
           grupo('Notificações', [
             sw('notif_noite', 'Lembrete à noite', sub: 'Registaste os gastos de hoje?'),
             tile(
-              Icons.schedule_rounded,
+              PhosphorIconsBold.clock,
               'Hora do lembrete da noite',
               c.texto('hora_noite'),
               () => horaCfg('hora_noite'),
             ),
             sw('notif_manha', 'Aviso de manhã (dias de aulas)', sub: 'Hoje podes gastar X MT'),
             tile(
-              Icons.wb_sunny_rounded,
+              PhosphorIconsBold.sun,
               'Hora do aviso da manhã',
               c.texto('hora_manha'),
               () => horaCfg('hora_manha'),
@@ -257,7 +262,7 @@ class DefinicoesScreen extends StatelessWidget {
             sw('notif_limites', 'Alertas de limite'),
             sw('notif_fixas', 'Despesas fixas por pagar'),
             tile(
-              Icons.notifications_active_rounded,
+              PhosphorIconsBold.bellRinging,
               'Avisar quantos dias antes',
               plural(c.inteiro('fixas_dias_antes'), 'dia', 'dias'),
               () => valor('fixas_dias_antes', 'Dias antes do vencimento'),
@@ -301,7 +306,13 @@ class DefinicoesScreen extends StatelessWidget {
           ]),
           grupo('Backup e dados', [
             tile(
-              Icons.upload_file_rounded,
+              PhosphorIconsBold.shieldCheck,
+              'Os teus dados',
+              'Verificar tabelas, reparar e cópias automáticas',
+              () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DadosScreen())),
+            ),
+            tile(
+              PhosphorIconsBold.uploadSimple,
               'Exportar backup (.json)',
               c.texto('ultimo_backup').isEmpty
                   ? 'Nunca feito'
@@ -309,19 +320,19 @@ class DefinicoesScreen extends StatelessWidget {
               () => Backup.exportarJson(context, s),
             ),
             tile(
-              Icons.download_rounded,
+              PhosphorIconsBold.downloadSimple,
               'Importar backup',
               'Substitui os dados atuais',
               () => Backup.importarJson(context, s),
             ),
             tile(
-              Icons.table_view_rounded,
+              PhosphorIconsBold.fileCsv,
               'Exportar mês (.csv)',
               'Abre no Excel',
               () => Backup.exportarCsvMes(context, s),
             ),
             ListTile(
-              leading: const Icon(Icons.delete_forever_rounded, color: Colors.red),
+              leading: const Icon(PhosphorIconsBold.trash, color: Colors.red),
               title: const Text('Apagar todos os dados', style: TextStyle(color: Colors.red)),
               onTap: () async {
                 final ok1 = await confirmar(
@@ -340,16 +351,23 @@ class DefinicoesScreen extends StatelessWidget {
                   perigo: true,
                 );
                 if (!ok2) return;
+                // Rede de segurança: guarda uma cópia antes de apagar.
+                await CopiasLocais.guardar(s.repo, forcar: true);
                 await s.repo.apagarTudo();
                 await s.carregar();
                 if (context.mounted) Navigator.popUntil(context, (r) => r.isFirst);
               },
             ),
             if (kDebugMode)
-              tile(Icons.science_rounded, 'Carregar dados de teste', 'Só em modo debug', () async {
-                await carregarDadosTeste(s);
-                if (context.mounted) snack(context, 'Dados de teste carregados.');
-              }),
+              tile(
+                PhosphorIconsBold.flask,
+                'Carregar dados de teste',
+                'Só em modo debug',
+                () async {
+                  await carregarDadosTeste(s);
+                  if (context.mounted) snack(context, 'Dados de teste carregados.');
+                },
+              ),
           ]),
           const SizedBox(height: 20),
           Center(

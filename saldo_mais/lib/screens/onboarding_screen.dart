@@ -1,6 +1,9 @@
 // Primeira abertura (secção 2): assistente em 6 passos + resumo do plano do mês.
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../theme/phosphor.dart';
+
 import 'package:provider/provider.dart';
 
 import '../models/models.dart';
@@ -9,6 +12,7 @@ import '../services/calculo.dart';
 import '../services/notificacoes.dart';
 import '../theme/app_theme.dart';
 import '../utils/formato.dart';
+import '../widgets/animacoes.dart';
 import '../widgets/comuns.dart';
 import 'bloqueio_screen.dart';
 import 'entradas_screen.dart';
@@ -211,7 +215,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ],
                   ),
                   _p(
-                    icone: Icons.payments_rounded,
+                    icone: '💰',
                     titulo: 'Salário',
                     texto: 'Quanto recebes por mês e em que dia?',
                     filhos: [
@@ -233,7 +237,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ],
                   ),
                   _p(
-                    icone: Icons.home_rounded,
+                    icone: '🏠',
                     titulo: 'Despesas fixas',
                     texto: 'O que pagas todos os meses? (água, gás, energia…)',
                     filhos: [
@@ -253,20 +257,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               Expanded(flex: 2, child: CampoValor(controller: f.valor)),
                               IconButton(
                                 onPressed: () => setState(() => fixas.remove(f)),
-                                icon: const Icon(Icons.close_rounded),
+                                icon: const Icon(PhosphorIconsBold.x),
                               ),
                             ],
                           ),
                         ),
                       OutlinedButton.icon(
                         onPressed: () => setState(() => fixas.add(_FixaTmp('', ''))),
-                        icon: const Icon(Icons.add_rounded),
+                        icon: const Icon(PhosphorIconsBold.plus),
                         label: const Text('Adicionar despesa'),
                       ),
                     ],
                   ),
                   _p(
-                    icone: Icons.school_rounded,
+                    icone: '🎓',
                     titulo: 'Aulas e transporte',
                     texto: 'Em que dias tens aulas ou trabalho?',
                     filhos: [
@@ -287,7 +291,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ],
                   ),
                   _p(
-                    icone: Icons.speed_rounded,
+                    icone: '🎚️',
                     titulo: 'Limites',
                     texto: 'Limites diários para manter o controlo.',
                     filhos: [
@@ -304,7 +308,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           IconButton.filledTonal(
                             onPressed: () =>
                                 setState(() => pacotesDia = (pacotesDia - 1).clamp(1, 10)),
-                            icon: const Icon(Icons.remove_rounded),
+                            icon: const Icon(PhosphorIconsBold.minus),
                           ),
                           SizedBox(
                             width: 32,
@@ -317,7 +321,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           IconButton.filledTonal(
                             onPressed: () =>
                                 setState(() => pacotesDia = (pacotesDia + 1).clamp(1, 10)),
-                            icon: const Icon(Icons.add_rounded),
+                            icon: const Icon(PhosphorIconsBold.plus),
                           ),
                         ],
                       ),
@@ -328,7 +332,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ],
                   ),
                   _p(
-                    icone: Icons.savings_rounded,
+                    icone: '🐷',
                     titulo: 'Paga-te primeiro',
                     texto: 'Quanto separas para a reserva em cada salário?',
                     filhos: [
@@ -385,7 +389,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _p({
-    required IconData? icone,
+    required String? icone,
     required String titulo,
     required String texto,
     required List<Widget> filhos,
@@ -394,11 +398,29 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
       children: [
         if (icone == null)
-          const Align(alignment: Alignment.centerLeft, child: _LogoPequeno())
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: Flutuar(child: _LogoPequeno()),
+          )
         else
           Align(
             alignment: Alignment.centerLeft,
-            child: IconeCirculo(icone, Cores.roxo, tamanho: 60),
+            child: Flutuar(
+              child: Container(
+                width: 84,
+                height: 84,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(28),
+                  gradient: const LinearGradient(
+                    colors: [Cores.lilas, Cores.lilasMedio],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: Text(icone, style: const TextStyle(fontSize: 44)),
+              ),
+            ),
           ),
         const SizedBox(height: 18),
         Text(titulo, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
@@ -412,7 +434,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ),
         const SizedBox(height: 22),
-        ...filhos,
+        for (var i = 0; i < filhos.length; i++) Surgir(indice: i + 1, child: filhos[i]),
       ],
     );
   }
@@ -453,11 +475,11 @@ class _PlanoPrevisto extends StatelessWidget {
     final net = s.limiteNetMes;
     final sobra = salario - fixas - reserva - transp - comida - net;
     final linhas = [
-      (Icons.home_rounded, 'Casa e fixas', fixas),
-      (Icons.savings_rounded, 'Reserva', reserva),
-      (Icons.directions_bus_rounded, 'Transporte ($diasAulas dias)', transp),
-      (Icons.restaurant_rounded, 'Comida', comida),
-      (Icons.wifi_rounded, 'Internet (máximo)', net),
+      (PhosphorIconsFill.house, 'Casa e fixas', fixas),
+      (PhosphorIconsBold.piggyBank, 'Reserva', reserva),
+      (PhosphorIconsBold.bus, 'Transporte ($diasAulas dias)', transp),
+      (PhosphorIconsBold.forkKnife, 'Comida', comida),
+      (PhosphorIconsBold.wifiHigh, 'Internet (máximo)', net),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

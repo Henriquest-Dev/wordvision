@@ -1,5 +1,8 @@
 // Gasto manual (4.3): criar ou editar um gasto.
 import 'package:material_ui/material_ui.dart';
+
+import '../theme/phosphor.dart';
+
 import 'package:provider/provider.dart';
 
 import '../models/models.dart';
@@ -167,8 +170,7 @@ class _GastoFormScreenState extends State<GastoFormScreen> {
       appBar: AppBar(
         title: Text(editar ? 'Editar gasto' : 'Novo gasto'),
         actions: [
-          if (editar)
-            IconButton(onPressed: _apagar, icon: const Icon(Icons.delete_outline_rounded)),
+          if (editar) IconButton(onPressed: _apagar, icon: const Icon(PhosphorIconsBold.trash)),
         ],
       ),
       body: SafeArea(
@@ -218,10 +220,10 @@ class _GastoFormScreenState extends State<GastoFormScreen> {
               onTap: _escolherData,
               child: ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.event_rounded),
+                leading: const Icon(PhosphorIconsBold.calendarBlank),
                 title: const Text('Data e hora'),
                 subtitle: Text('${dataNumerica(dataHora)} às ${hora(dataHora)}'),
-                trailing: const Icon(Icons.edit_rounded, size: 20),
+                trailing: const Icon(PhosphorIconsBold.pencilSimple, size: 20),
               ),
             ),
             if (!editar) ...[

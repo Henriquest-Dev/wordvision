@@ -72,6 +72,9 @@ class AppState extends ChangeNotifier {
 
   bool esconder = false;
 
+  /// Mensagem a mostrar uma vez no arranque (ex.: dados recuperados/reparados).
+  String? avisoArranque;
+
   DateTime get agora => relogio();
   DateTime get hoje => soData(agora);
   String get nome => config.nome.isEmpty ? 'amigo' : config.nome;
@@ -248,23 +251,28 @@ class AppState extends ChangeNotifier {
     String origem = 'manual',
     String? motivo,
     int? mb,
+    Future<void> Function(Repo r)? antesDeGravar,
   }) async {
     final antesNetMes = netMesValor;
     final antesHoje = dia.gastoHoje;
-    final id = await repo.inserirGasto(
-      Gasto(
-        mesId: mes.id,
-        categoriaId: categoriaId,
-        descricao: descricao,
-        valor: valor,
-        dataHora: dataHora ?? agora,
-        origem: origem,
-        motivo: motivo,
-        mb: mb,
-      ),
-    );
-    // Registar algo desfaz a marca "hoje não gastei".
-    if (hojeSemGastos) await repo.marcarDia(hoje, TipoDia.semGastos, false);
+    final id = await repo.transacao((r) async {
+      final id = await r.inserirGasto(
+        Gasto(
+          mesId: mes.id,
+          categoriaId: categoriaId,
+          descricao: descricao,
+          valor: valor,
+          dataHora: dataHora ?? agora,
+          origem: origem,
+          motivo: motivo,
+          mb: mb,
+        ),
+      );
+      // Registar algo desfaz a marca "hoje não gastei".
+      if (hojeSemGastos) await r.marcarDia(hoje, TipoDia.semGastos, false);
+      if (antesDeGravar != null) await antesDeGravar(r);
+      return id;
+    });
     await carregar();
     await _verificarAlertas(categoriaId, antesNetMes, antesHoje);
     return id;
@@ -342,13 +350,14 @@ class AppState extends ChangeNotifier {
   }
 
   Future<int> comprarPacoteAposPausa(BotaoRapido? b, int valor, String motivo) async {
-    await repo.registarPausa(valor, 'comprou', motivo);
+    // A pausa e o gasto ficam gravados juntos (mesma transação).
     return registarGasto(
       categoriaId: b?.categoriaId ?? catInternet!.id!,
       valor: valor,
       descricao: b?.rotulo ?? 'Pacote de internet',
       origem: b != null ? 'rapido' : 'manual',
       motivo: motivo,
+      antesDeGravar: (r) => r.registarPausa(valor, 'comprou', motivo),
     );
   }
 
@@ -356,16 +365,18 @@ class AppState extends ChangeNotifier {
 
   /// Regista o salário e separa as despesas fixas. Devolve o total das fixas.
   Future<int> receberSalario(int valor) async {
-    await repo.inserirEntrada(
-      Entrada(
-        mesId: mes.id,
-        tipo: TipoEntrada.salario,
-        descricao: 'Salário',
-        valor: valor,
-        data: agora,
-      ),
-    );
-    await repo.gerarFixasDoMes(mes.id);
+    await repo.transacao((r) async {
+      await r.inserirEntrada(
+        Entrada(
+          mesId: mes.id,
+          tipo: TipoEntrada.salario,
+          descricao: 'Salário',
+          valor: valor,
+          data: agora,
+        ),
+      );
+      await r.gerarFixasDoMes(mes.id);
+    });
     await carregar();
     return fixasMes.fold<int>(0, (a, f) => a + f.valor);
   }
@@ -376,18 +387,20 @@ class AppState extends ChangeNotifier {
     required Map<int, int> metasValores,
     required bool naoConsegui,
   }) async {
-    if (!naoConsegui) {
-      if (reserva > 0) await repo.movimentarReserva(reserva, 'Paga-te primeiro', mes.id);
-      for (final e in metasValores.entries) {
-        if (e.value > 0) await repo.movimentarMeta(e.key, e.value, 'Paga-te primeiro', mes.id);
+    await repo.transacao((r) async {
+      if (!naoConsegui) {
+        if (reserva > 0) await r.movimentarReserva(reserva, 'Paga-te primeiro', mes.id);
+        for (final e in metasValores.entries) {
+          if (e.value > 0) await r.movimentarMeta(e.key, e.value, 'Paga-te primeiro', mes.id);
+        }
       }
-    }
-    await repo.registarSeparacao(
-      mes.id,
-      naoConsegui ? 0 : reserva,
-      naoConsegui ? 0 : metasValores.values.fold(0, (a, b) => a + b),
-      naoConsegui,
-    );
+      await r.registarSeparacao(
+        mes.id,
+        naoConsegui ? 0 : reserva,
+        naoConsegui ? 0 : metasValores.values.fold(0, (a, b) => a + b),
+        naoConsegui,
+      );
+    });
     await carregar();
   }
 
@@ -398,19 +411,21 @@ class AppState extends ChangeNotifier {
     int paraReserva = 0,
     Map<int, int> paraMetas = const {},
   }) async {
-    await repo.inserirEntrada(
-      Entrada(
-        mesId: mes.id,
-        tipo: TipoEntrada.extra,
-        descricao: descricao,
-        valor: valor,
-        data: agora,
-      ),
-    );
-    if (paraReserva > 0) await repo.movimentarReserva(paraReserva, 'Extra: $descricao', mes.id);
-    for (final e in paraMetas.entries) {
-      if (e.value > 0) await repo.movimentarMeta(e.key, e.value, 'Extra: $descricao', mes.id);
-    }
+    await repo.transacao((r) async {
+      await r.inserirEntrada(
+        Entrada(
+          mesId: mes.id,
+          tipo: TipoEntrada.extra,
+          descricao: descricao,
+          valor: valor,
+          data: agora,
+        ),
+      );
+      if (paraReserva > 0) await r.movimentarReserva(paraReserva, 'Extra: $descricao', mes.id);
+      for (final e in paraMetas.entries) {
+        if (e.value > 0) await r.movimentarMeta(e.key, e.value, 'Extra: $descricao', mes.id);
+      }
+    });
     await carregar();
     await _verificarMetas();
   }
@@ -428,21 +443,23 @@ class AppState extends ChangeNotifier {
   // ───────────────────────── Despesas fixas ─────────────────────────
 
   Future<void> alternarFixa(FixaMes f) async {
-    if (f.paga) {
-      if (f.gastoId != null) await repo.apagarGasto(f.gastoId!);
-      await repo.marcarFixa(f.id, paga: false);
-    } else {
-      final id = await repo.inserirGasto(
-        Gasto(
-          mesId: mes.id,
-          categoriaId: f.categoriaId,
-          descricao: f.nome,
-          valor: f.valor,
-          dataHora: agora,
-        ),
-      );
-      await repo.marcarFixa(f.id, paga: true, gastoId: id);
-    }
+    await repo.transacao((r) async {
+      if (f.paga) {
+        if (f.gastoId != null) await r.apagarGasto(f.gastoId!);
+        await r.marcarFixa(f.id, paga: false);
+      } else {
+        final id = await r.inserirGasto(
+          Gasto(
+            mesId: mes.id,
+            categoriaId: f.categoriaId,
+            descricao: f.nome,
+            valor: f.valor,
+            dataHora: agora,
+          ),
+        );
+        await r.marcarFixa(f.id, paga: true, gastoId: id);
+      }
+    });
     await carregar();
   }
 
@@ -484,27 +501,29 @@ class AppState extends ChangeNotifier {
 
   /// Regista a compra de uma meta atingida: o dinheiro sai da meta e vira gasto.
   Future<void> comprarMeta(Meta m, int categoriaId) async {
-    await repo.movimentarMeta(m.id!, -m.valorAtual, 'Compra: ${m.nome}', mes.id);
-    await repo.inserirGasto(
-      Gasto(
-        mesId: mes.id,
-        categoriaId: categoriaId,
-        descricao: m.nome,
-        valor: m.valorAtual,
-        dataHora: agora,
-      ),
-    );
-    await repo.atualizarMeta(
-      Meta(
-        id: m.id,
-        nome: m.nome,
-        valorAlvo: m.valorAlvo,
-        valorAtual: 0,
-        dataAlvo: m.dataAlvo,
-        icone: m.icone,
-        concluida: true,
-      ),
-    );
+    await repo.transacao((r) async {
+      await r.movimentarMeta(m.id!, -m.valorAtual, 'Compra: ${m.nome}', mes.id);
+      await r.inserirGasto(
+        Gasto(
+          mesId: mes.id,
+          categoriaId: categoriaId,
+          descricao: m.nome,
+          valor: m.valorAtual,
+          dataHora: agora,
+        ),
+      );
+      await r.atualizarMeta(
+        Meta(
+          id: m.id,
+          nome: m.nome,
+          valorAlvo: m.valorAlvo,
+          valorAtual: 0,
+          dataAlvo: m.dataAlvo,
+          icone: m.icone,
+          concluida: true,
+        ),
+      );
+    });
     await carregar();
   }
 
@@ -523,16 +542,18 @@ class AppState extends ChangeNotifier {
 
   /// Retirar da reserva: o valor volta para o mês como entrada.
   Future<void> retirarReserva(int valor, String motivo) async {
-    await repo.movimentarReserva(-valor, motivo, mes.id);
-    await repo.inserirEntrada(
-      Entrada(
-        mesId: mes.id,
-        tipo: TipoEntrada.reservaRetirada,
-        descricao: 'Da reserva: $motivo',
-        valor: valor,
-        data: agora,
-      ),
-    );
+    await repo.transacao((r) async {
+      await r.movimentarReserva(-valor, motivo, mes.id);
+      await r.inserirEntrada(
+        Entrada(
+          mesId: mes.id,
+          tipo: TipoEntrada.reservaRetirada,
+          descricao: 'Da reserva: $motivo',
+          valor: valor,
+          data: agora,
+        ),
+      );
+    });
     await carregar();
   }
 
@@ -543,18 +564,21 @@ class AppState extends ChangeNotifier {
   Future<void> fecharMes(String destino, {int? metaId}) async {
     final sobra = livre;
     var transita = sobra;
-    if (sobra > 0 && destino == 'reserva') {
-      await repo.movimentarReserva(sobra, 'Sobra do mês', mes.id);
-      transita = 0;
-    } else if (sobra > 0 && destino == 'meta' && metaId != null) {
-      await repo.movimentarMeta(metaId, sobra, 'Sobra do mês', mes.id);
-      transita = 0;
-    }
+    await repo.transacao((r) async {
+      var t = transita;
+      if (sobra > 0 && destino == 'reserva') {
+        await r.movimentarReserva(sobra, 'Sobra do mês', mes.id);
+        t = 0;
+      } else if (sobra > 0 && destino == 'meta' && metaId != null) {
+        await r.movimentarMeta(metaId, sobra, 'Sobra do mês', mes.id);
+        t = 0;
+      }
+      await r.fecharMes(mes.id);
+      var inicio = ultimoSalario(agora, config.diaSalario);
+      if (!inicio.isAfter(mes.inicio)) inicio = hoje;
+      await r.criarMes(inicio, t);
+    });
     if (sobra > 0) await _desbloquear('mes_sobra');
-    await repo.fecharMes(mes.id);
-    var inicio = ultimoSalario(agora, config.diaSalario);
-    if (!inicio.isAfter(mes.inicio)) inicio = hoje;
-    await repo.criarMes(inicio, transita);
     await carregar();
   }
 

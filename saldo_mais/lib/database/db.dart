@@ -6,118 +6,272 @@ import 'package:sqflite/sqflite.dart';
 import '../models/config.dart';
 import '../models/models.dart';
 
-const _versao = 1;
+/// Versão do esquema. Cada subida tem uma migração em [_migrar].
+const versaoEsquema = 2;
 const nomeFicheiroDb = 'saldo_mais.db';
 
-/// Abre (ou cria) a base de dados do app.
+/// Abre (ou cria) a base de dados do app, com gravação segura:
+/// - WAL (journal_mode) protege contra cortes de energia a meio de uma escrita;
+/// - synchronous=FULL garante que cada transação confirmada fica no disco.
 Future<Database> abrirBaseDados({DatabaseFactory? fabrica, String? caminho}) async {
   final f = fabrica ?? databaseFactory;
-  final path = caminho ?? p.join(await f.getDatabasesPath(), nomeFicheiroDb);
+  final path = caminho ?? await caminhoBaseDados(f);
   return f.openDatabase(
     path,
     options: OpenDatabaseOptions(
-      version: _versao,
+      version: versaoEsquema,
       singleInstance: caminho == null,
-      onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+        if (caminho != inMemoryDatabasePath) {
+          await db.rawQuery('PRAGMA journal_mode = WAL');
+        }
+        await db.execute('PRAGMA synchronous = FULL');
+      },
       onCreate: (db, v) async {
         await criarTabelas(db);
         await semearDados(db);
       },
+      onUpgrade: (db, de, para) => _migrar(db, de, para),
     ),
   );
 }
 
+Future<String> caminhoBaseDados([DatabaseFactory? fabrica]) async =>
+    p.join(await (fabrica ?? databaseFactory).getDatabasesPath(), nomeFicheiroDb);
+
+/// Migrações de esquema, aplicadas por ordem dentro de uma transação.
+Future<void> _migrar(Database db, int de, int para) async {
+  await db.transaction((t) async {
+    if (de < 2) {
+      // v2: emojis em categorias, botões rápidos e metas.
+      for (final tab in ['categoria', 'botao_rapido', 'meta']) {
+        final cols = await colunasDe(t, tab);
+        if (!cols.contains('emoji')) {
+          await t.execute("ALTER TABLE $tab ADD COLUMN emoji TEXT NOT NULL DEFAULT ''");
+        }
+      }
+      await preencherEmojis(t);
+    }
+  });
+}
+
+/// Nomes das colunas atuais de uma tabela.
+Future<Set<String>> colunasDe(DatabaseExecutor db, String tabela) async {
+  final r = await db.rawQuery('PRAGMA table_info($tabela)');
+  return r.map((c) => c['name'] as String).toSet();
+}
+
+/// Emojis padrão para linhas antigas (sem emoji).
+Future<void> preencherEmojis(DatabaseExecutor db) async {
+  for (final e in emojiPorIcone.entries) {
+    await db.update(
+      'categoria',
+      {'emoji': e.value},
+      where: "icone = ? AND (emoji IS NULL OR emoji = '')",
+      whereArgs: [e.key],
+    );
+    await db.update(
+      'meta',
+      {'emoji': e.value},
+      where: "icone = ? AND (emoji IS NULL OR emoji = '')",
+      whereArgs: [e.key],
+    );
+  }
+  await db.rawUpdate("""UPDATE botao_rapido SET emoji = COALESCE(
+      (SELECT c.emoji FROM categoria c WHERE c.id = botao_rapido.categoria_id), '📌')
+      WHERE emoji IS NULL OR emoji = ''""");
+  await db.rawUpdate("UPDATE meta SET emoji = '🎯' WHERE emoji IS NULL OR emoji = ''");
+  await db.rawUpdate("UPDATE categoria SET emoji = '📦' WHERE emoji IS NULL OR emoji = ''");
+}
+
+/// Emoji sugerido para cada ícone antigo.
+const emojiPorIcone = {
+  'casa': '🏠',
+  'transporte': '🚌',
+  'comida': '🍔',
+  'internet': '📶',
+  'lazer': '🎮',
+  'roupa': '👕',
+  'escola': '📚',
+  'outros': '📦',
+  'pao': '🥖',
+  'bebida': '🧃',
+  'saude': '💊',
+  'telefone': '📱',
+  'presente': '🎁',
+  'compras': '🛍️',
+  'energia': '⚡',
+  'agua': '💧',
+  'trabalho': '💼',
+  'portatil': '💻',
+  'viagem': '✈️',
+  'estrela': '⭐',
+  'cofre': '🐷',
+  'moto': '🏍️',
+  'cabelo': '💈',
+  'musica': '🎧',
+};
+
+/// Esquema declarativo: tabela → colunas (nome, definição) e restrições extra.
+/// É a fonte única usada para criar as tabelas e para as verificar/reparar.
+const esquema = <String, List<(String, String)>>{
+  'config': [('chave', 'TEXT PRIMARY KEY'), ('valor', 'TEXT')],
+  'mes': [
+    ('id', 'INTEGER PRIMARY KEY AUTOINCREMENT'),
+    ('ano', 'INTEGER NOT NULL'),
+    ('mes', 'INTEGER NOT NULL'),
+    ('inicio', 'TEXT NOT NULL'),
+    ('saldo_inicial', 'INTEGER NOT NULL DEFAULT 0'),
+    ('fechado', 'INTEGER NOT NULL DEFAULT 0'),
+  ],
+  'entrada': [
+    ('id', 'INTEGER PRIMARY KEY AUTOINCREMENT'),
+    ('mes_id', 'INTEGER NOT NULL'),
+    ('tipo', 'TEXT NOT NULL'),
+    ('descricao', 'TEXT'),
+    ('valor', 'INTEGER NOT NULL'),
+    ('data', 'TEXT NOT NULL'),
+  ],
+  'categoria': [
+    ('id', 'INTEGER PRIMARY KEY AUTOINCREMENT'),
+    ('nome', 'TEXT NOT NULL'),
+    ('icone', 'TEXT NOT NULL'),
+    ('cor', 'INTEGER NOT NULL'),
+    ('tipo', 'TEXT NOT NULL'),
+    ('limite_mensal', 'INTEGER NOT NULL DEFAULT 0'),
+    ('limite_diario', 'INTEGER NOT NULL DEFAULT 0'),
+    ('ativa', 'INTEGER NOT NULL DEFAULT 1'),
+    ('sistema', 'TEXT'),
+    ('emoji', "TEXT NOT NULL DEFAULT ''"),
+  ],
+  'gasto': [
+    ('id', 'INTEGER PRIMARY KEY AUTOINCREMENT'),
+    ('mes_id', 'INTEGER NOT NULL'),
+    ('categoria_id', 'INTEGER NOT NULL'),
+    ('descricao', 'TEXT'),
+    ('valor', 'INTEGER NOT NULL'),
+    ('data_hora', 'TEXT NOT NULL'),
+    ('origem', "TEXT NOT NULL DEFAULT 'manual'"),
+    ('motivo', 'TEXT'),
+    ('mb', 'INTEGER'),
+  ],
+  'botao_rapido': [
+    ('id', 'INTEGER PRIMARY KEY AUTOINCREMENT'),
+    ('rotulo', 'TEXT NOT NULL'),
+    ('valor', 'INTEGER NOT NULL'),
+    ('categoria_id', 'INTEGER NOT NULL'),
+    ('ordem', 'INTEGER NOT NULL'),
+    ('cor', 'INTEGER NOT NULL'),
+    ('emoji', "TEXT NOT NULL DEFAULT ''"),
+  ],
+  'meta': [
+    ('id', 'INTEGER PRIMARY KEY AUTOINCREMENT'),
+    ('nome', 'TEXT NOT NULL'),
+    ('valor_alvo', 'INTEGER NOT NULL'),
+    ('valor_atual', 'INTEGER NOT NULL DEFAULT 0'),
+    ('data_alvo', 'TEXT'),
+    ('icone', 'TEXT'),
+    ('concluida', 'INTEGER NOT NULL DEFAULT 0'),
+    ('emoji', "TEXT NOT NULL DEFAULT ''"),
+  ],
+  'movimento_meta': [
+    ('id', 'INTEGER PRIMARY KEY AUTOINCREMENT'),
+    ('meta_id', 'INTEGER NOT NULL'),
+    ('mes_id', 'INTEGER'),
+    ('valor', 'INTEGER NOT NULL'),
+    ('data', 'TEXT NOT NULL'),
+    ('motivo', 'TEXT'),
+  ],
+  'movimento_reserva': [
+    ('id', 'INTEGER PRIMARY KEY AUTOINCREMENT'),
+    ('mes_id', 'INTEGER'),
+    ('valor', 'INTEGER NOT NULL'),
+    ('data', 'TEXT NOT NULL'),
+    ('motivo', 'TEXT'),
+  ],
+  'despesa_fixa': [
+    ('id', 'INTEGER PRIMARY KEY AUTOINCREMENT'),
+    ('nome', 'TEXT NOT NULL'),
+    ('valor', 'INTEGER NOT NULL'),
+    ('dia_vencimento', 'INTEGER NOT NULL DEFAULT 0'),
+    ('categoria_id', 'INTEGER NOT NULL'),
+    ('ativa', 'INTEGER NOT NULL DEFAULT 1'),
+  ],
+  'fixa_mes': [
+    ('id', 'INTEGER PRIMARY KEY AUTOINCREMENT'),
+    ('mes_id', 'INTEGER NOT NULL'),
+    ('despesa_fixa_id', 'INTEGER'),
+    ('nome', 'TEXT NOT NULL'),
+    ('valor', 'INTEGER NOT NULL'),
+    ('paga', 'INTEGER NOT NULL DEFAULT 0'),
+    ('gasto_id', 'INTEGER'),
+    ('categoria_id', 'INTEGER NOT NULL'),
+    ('dia_vencimento', 'INTEGER NOT NULL DEFAULT 0'),
+  ],
+  'dia_marcado': [('data', 'TEXT NOT NULL'), ('tipo', 'TEXT NOT NULL')],
+  'pausa_internet': [
+    ('id', 'INTEGER PRIMARY KEY AUTOINCREMENT'),
+    ('data_hora', 'TEXT NOT NULL'),
+    ('valor', 'INTEGER NOT NULL'),
+    ('resultado', 'TEXT NOT NULL'),
+    ('motivo', 'TEXT'),
+  ],
+  'pontuacao_dia': [
+    ('data', 'TEXT PRIMARY KEY'),
+    ('pontos_internet', 'INTEGER NOT NULL'),
+    ('pontos_orcamento', 'INTEGER NOT NULL'),
+    ('pontos_registo', 'INTEGER NOT NULL'),
+    ('pontos_pausa', 'INTEGER NOT NULL'),
+    ('total', 'INTEGER NOT NULL'),
+    ('limite_dia', 'INTEGER'),
+  ],
+  'conquista': [
+    ('id', 'TEXT PRIMARY KEY'),
+    ('nome', 'TEXT NOT NULL'),
+    ('descricao', 'TEXT NOT NULL'),
+    ('desbloqueada_em', 'TEXT'),
+  ],
+  'separacao_salario': [
+    ('id', 'INTEGER PRIMARY KEY AUTOINCREMENT'),
+    ('mes_id', 'INTEGER NOT NULL'),
+    ('data', 'TEXT NOT NULL'),
+    ('reserva', 'INTEGER NOT NULL DEFAULT 0'),
+    ('metas', 'INTEGER NOT NULL DEFAULT 0'),
+    ('nao_consegui', 'INTEGER NOT NULL DEFAULT 0'),
+  ],
+};
+
+/// Restrições extra por tabela.
+const _restricoes = {'dia_marcado': 'PRIMARY KEY (data, tipo)'};
+
+/// Índices (para consultas rápidas em telemóveis simples).
+const indices = {
+  'idx_gasto_data': 'gasto(data_hora)',
+  'idx_gasto_mes': 'gasto(mes_id)',
+  'idx_entrada_mes': 'entrada(mes_id)',
+  'idx_mov_meta': 'movimento_meta(meta_id)',
+  'idx_fixa_mes': 'fixa_mes(mes_id)',
+};
+
 /// Lista de tabelas (usada também no backup).
-const tabelas = [
-  'config',
-  'mes',
-  'entrada',
-  'categoria',
-  'gasto',
-  'botao_rapido',
-  'meta',
-  'movimento_meta',
-  'movimento_reserva',
-  'despesa_fixa',
-  'fixa_mes',
-  'dia_marcado',
-  'pausa_internet',
-  'pontuacao_dia',
-  'conquista',
-  'separacao_salario',
-];
+final tabelas = esquema.keys.toList();
+
+/// SQL de criação de uma tabela a partir do esquema.
+String sqlCriarTabela(String t) {
+  final cols = esquema[t]!.map((c) => '${c.$1} ${c.$2}').toList();
+  if (_restricoes[t] != null) cols.add(_restricoes[t]!);
+  return 'CREATE TABLE IF NOT EXISTS $t (${cols.join(', ')})';
+}
 
 Future<void> criarTabelas(DatabaseExecutor db) async {
   final b = db.batch();
-  b.execute('CREATE TABLE config (chave TEXT PRIMARY KEY, valor TEXT)');
-  b.execute('''CREATE TABLE mes (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    ano INTEGER NOT NULL, mes INTEGER NOT NULL,
-    inicio TEXT NOT NULL,
-    saldo_inicial INTEGER NOT NULL DEFAULT 0,
-    fechado INTEGER NOT NULL DEFAULT 0)''');
-  b.execute('''CREATE TABLE entrada (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    mes_id INTEGER NOT NULL, tipo TEXT NOT NULL, descricao TEXT,
-    valor INTEGER NOT NULL, data TEXT NOT NULL)''');
-  b.execute('''CREATE TABLE categoria (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    nome TEXT NOT NULL, icone TEXT NOT NULL, cor INTEGER NOT NULL,
-    tipo TEXT NOT NULL, limite_mensal INTEGER NOT NULL DEFAULT 0,
-    limite_diario INTEGER NOT NULL DEFAULT 0, ativa INTEGER NOT NULL DEFAULT 1,
-    sistema TEXT)''');
-  b.execute('''CREATE TABLE gasto (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    mes_id INTEGER NOT NULL, categoria_id INTEGER NOT NULL,
-    descricao TEXT, valor INTEGER NOT NULL, data_hora TEXT NOT NULL,
-    origem TEXT NOT NULL DEFAULT 'manual', motivo TEXT, mb INTEGER)''');
-  b.execute('CREATE INDEX idx_gasto_data ON gasto(data_hora)');
-  b.execute('CREATE INDEX idx_gasto_mes ON gasto(mes_id)');
-  b.execute('''CREATE TABLE botao_rapido (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    rotulo TEXT NOT NULL, valor INTEGER NOT NULL, categoria_id INTEGER NOT NULL,
-    ordem INTEGER NOT NULL, cor INTEGER NOT NULL)''');
-  b.execute('''CREATE TABLE meta (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    nome TEXT NOT NULL, valor_alvo INTEGER NOT NULL,
-    valor_atual INTEGER NOT NULL DEFAULT 0, data_alvo TEXT,
-    icone TEXT, concluida INTEGER NOT NULL DEFAULT 0)''');
-  b.execute('''CREATE TABLE movimento_meta (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    meta_id INTEGER NOT NULL, mes_id INTEGER, valor INTEGER NOT NULL,
-    data TEXT NOT NULL, motivo TEXT)''');
-  b.execute('''CREATE TABLE movimento_reserva (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    mes_id INTEGER, valor INTEGER NOT NULL, data TEXT NOT NULL, motivo TEXT)''');
-  b.execute('''CREATE TABLE despesa_fixa (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    nome TEXT NOT NULL, valor INTEGER NOT NULL,
-    dia_vencimento INTEGER NOT NULL DEFAULT 0,
-    categoria_id INTEGER NOT NULL, ativa INTEGER NOT NULL DEFAULT 1)''');
-  b.execute('''CREATE TABLE fixa_mes (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    mes_id INTEGER NOT NULL, despesa_fixa_id INTEGER, nome TEXT NOT NULL,
-    valor INTEGER NOT NULL, paga INTEGER NOT NULL DEFAULT 0, gasto_id INTEGER,
-    categoria_id INTEGER NOT NULL, dia_vencimento INTEGER NOT NULL DEFAULT 0)''');
-  b.execute('''CREATE TABLE dia_marcado (
-    data TEXT NOT NULL, tipo TEXT NOT NULL, PRIMARY KEY (data, tipo))''');
-  b.execute('''CREATE TABLE pausa_internet (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    data_hora TEXT NOT NULL, valor INTEGER NOT NULL,
-    resultado TEXT NOT NULL, motivo TEXT)''');
-  b.execute('''CREATE TABLE pontuacao_dia (
-    data TEXT PRIMARY KEY,
-    pontos_internet INTEGER NOT NULL, pontos_orcamento INTEGER NOT NULL,
-    pontos_registo INTEGER NOT NULL, pontos_pausa INTEGER NOT NULL,
-    total INTEGER NOT NULL, limite_dia INTEGER)''');
-  b.execute('''CREATE TABLE conquista (
-    id TEXT PRIMARY KEY, nome TEXT NOT NULL, descricao TEXT NOT NULL,
-    desbloqueada_em TEXT)''');
-  b.execute('''CREATE TABLE separacao_salario (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    mes_id INTEGER NOT NULL, data TEXT NOT NULL,
-    reserva INTEGER NOT NULL DEFAULT 0, metas INTEGER NOT NULL DEFAULT 0,
-    nao_consegui INTEGER NOT NULL DEFAULT 0)''');
+  for (final t in esquema.keys) {
+    b.execute(sqlCriarTabela(t));
+  }
+  for (final e in indices.entries) {
+    b.execute('CREATE INDEX IF NOT EXISTS ${e.key} ON ${e.value}');
+  }
   await b.commit(noResult: true);
 }
 
@@ -139,6 +293,7 @@ Future<void> semearDados(DatabaseExecutor db) async {
     return db.insert('categoria', {
       'nome': nome,
       'icone': icone,
+      'emoji': emojiPorIcone[icone] ?? '📦',
       'cor': cor,
       'tipo': tipo,
       'limite_mensal': mensal,
@@ -195,16 +350,17 @@ Future<void> semearDados(DatabaseExecutor db) async {
   });
 
   final botoes = [
-    ('Internet 25', 25, net, 0xFF6C3DF4),
-    ('Transporte 60', 60, transp, 0xFF1E88E5),
-    ('Pão 26', 26, comida, 0xFFEF6C00),
-    ('Sumo 20', 20, comida, 0xFFF9A825),
-    ('Chapa ida 30', 30, transp, 0xFF00897B),
-    ('Chapa volta 30', 30, transp, 0xFF2A1A66),
+    ('Internet 25', 25, net, 0xFF6C3DF4, '📶'),
+    ('Transporte 60', 60, transp, 0xFF1E88E5, '🚌'),
+    ('Pão 26', 26, comida, 0xFFEF6C00, '🥖'),
+    ('Sumo 20', 20, comida, 0xFFF9A825, '🧃'),
+    ('Chapa ida 30', 30, transp, 0xFF00897B, '🚐'),
+    ('Chapa volta 30', 30, transp, 0xFF2A1A66, '🏡'),
   ];
   for (var i = 0; i < botoes.length; i++) {
-    final (r, v, c, cor) = botoes[i];
+    final (r, v, c, cor, emoji) = botoes[i];
     await db.insert('botao_rapido', {
+      'emoji': emoji,
       'rotulo': r,
       'valor': v,
       'categoria_id': c,

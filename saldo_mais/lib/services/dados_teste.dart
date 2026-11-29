@@ -18,10 +18,11 @@ Future<void> carregarDadosTeste(AppState s) async {
       nome: 'Roupa',
       valorAlvo: 5000,
       icone: 'roupa',
+      emoji: '👕',
       dataAlvo: s.hoje.add(const Duration(days: 75)),
     ),
   );
-  await s.guardarMeta(Meta(nome: 'Portátil novo', valorAlvo: 25000, icone: 'portatil'));
+  await s.guardarMeta(Meta(nome: 'Portátil novo', valorAlvo: 25000, icone: 'portatil', emoji: '💻'));
   final roupa = s.metas.firstWhere((m) => m.nome == 'Roupa');
   await repo.movimentarMeta(roupa.id!, 1200, 'Depósito', s.mes.id);
 

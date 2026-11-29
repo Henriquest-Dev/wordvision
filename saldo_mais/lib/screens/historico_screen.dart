@@ -1,5 +1,8 @@
 // Histórico (4.10): gastos e entradas agrupados por dia, com filtros e pesquisa.
 import 'package:material_ui/material_ui.dart';
+
+import '../theme/phosphor.dart';
+
 import 'package:provider/provider.dart';
 
 import '../models/models.dart';
@@ -88,7 +91,7 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
             tooltip: 'Filtros',
             icon: Badge(
               isLabelVisible: categoriaId != null || motivo != null || min != null || max != null,
-              child: const Icon(Icons.filter_list_rounded),
+              child: const Icon(PhosphorIconsBold.funnelSimple),
             ),
             onPressed: () => _filtros(context, s),
           ),
@@ -109,7 +112,7 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
             children: [
               TextField(
                 decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search_rounded),
+                  prefixIcon: Icon(PhosphorIconsBold.magnifyingGlass),
                   hintText: 'Pesquisar descrição',
                 ),
                 onChanged: (v) => setState(() => pesquisa = v.trim().toLowerCase()),
@@ -152,7 +155,7 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
                   child: Center(child: CircularProgressIndicator()),
                 ),
               if (snap.data != null && itens.isEmpty)
-                const EstadoVazio(Icons.search_off_rounded, 'Nada encontrado com estes filtros.'),
+                const EstadoVazio('🔍', 'Nada encontrado com estes filtros.'),
               for (final e in grupos.entries) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
@@ -186,7 +189,7 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
                           )
                         else
                           LinhaMovimento(
-                            icon: Icons.south_west_rounded,
+                            icon: PhosphorIconsBold.arrowDownLeft,
                             cor: Cores.verde,
                             titulo: i.entrada!.descricao.isEmpty ? 'Entrada' : i.entrada!.descricao,
                             subtitulo: 'Entrada · ${hora(i.entrada!.data)}',

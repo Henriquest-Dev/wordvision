@@ -8,7 +8,17 @@ import '../services/app_state.dart';
 import '../services/calculo.dart';
 import '../theme/app_theme.dart';
 import '../utils/formato.dart';
+import '../widgets/animacoes.dart';
 import '../widgets/comuns.dart';
+
+/// Emoji de cada conquista.
+const _emojiConquista = {
+  'net7': '📶',
+  'meta1': '🎯',
+  'mes_sobra': '💰',
+  'pausa1000': '🧘',
+  'semanas4': '👑',
+};
 
 class ConquistasScreen extends StatelessWidget {
   const ConquistasScreen({super.key});
@@ -222,55 +232,71 @@ class ConquistasScreen extends StatelessWidget {
                 crossAxisSpacing: 10,
                 childAspectRatio: 0.95,
                 children: [
-                  for (final c in conquistas)
-                    Cartao(
-                      cor: c.desbloqueada ? null : cs.surface.withValues(alpha: 0.6),
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 64,
-                            height: 64,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: c.desbloqueada
-                                  ? const LinearGradient(colors: [Color(0xFFF7D774), Cores.dourado])
-                                  : null,
-                              color: c.desbloqueada
-                                  ? null
-                                  : cs.onSurfaceVariant.withValues(alpha: 0.15),
-                            ),
-                            child: Icon(
-                              c.desbloqueada ? Icons.emoji_events_rounded : Icons.lock_rounded,
-                              color: c.desbloqueada ? Colors.white : cs.onSurfaceVariant,
-                              size: 32,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            c.nome,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            c.descricao,
-                            textAlign: TextAlign.center,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-                          ),
-                          if (c.desbloqueada)
-                            Text(
-                              dataNumerica(c.desbloqueadaEm!),
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: Cores.dourado,
-                                fontWeight: FontWeight.w700,
+                  for (final (i, c) in conquistas.indexed)
+                    Surgir(
+                      indice: i,
+                      child: Cartao(
+                        cor: c.desbloqueada ? null : cs.surface.withValues(alpha: 0.6),
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 64,
+                              height: 64,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: c.desbloqueada
+                                    ? const LinearGradient(
+                                        colors: [Color(0xFFF7D774), Cores.dourado],
+                                      )
+                                    : null,
+                                color: c.desbloqueada
+                                    ? null
+                                    : cs.onSurfaceVariant.withValues(alpha: 0.15),
                               ),
+                              alignment: Alignment.center,
+                              child: c.desbloqueada
+                                  ? Pulsar(
+                                      escala: 1.1,
+                                      child: Text(
+                                        _emojiConquista[c.id] ?? '🏆',
+                                        style: const TextStyle(fontSize: 32),
+                                      ),
+                                    )
+                                  : Opacity(
+                                      opacity: 0.45,
+                                      child: Text(
+                                        _emojiConquista[c.id] ?? '🔒',
+                                        style: const TextStyle(fontSize: 30, color: Colors.black),
+                                      ),
+                                    ),
                             ),
-                        ],
+                            const SizedBox(height: 10),
+                            Text(
+                              c.nome,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              c.descricao,
+                              textAlign: TextAlign.center,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                            ),
+                            if (c.desbloqueada)
+                              Text(
+                                dataNumerica(c.desbloqueadaEm!),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Cores.dourado,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                 ],

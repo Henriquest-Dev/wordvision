@@ -1,12 +1,15 @@
 // Metas (4.8): criar metas, depositar/retirar, progresso e celebração.
 import 'package:material_ui/material_ui.dart';
+
+import '../theme/phosphor.dart';
+
 import 'package:provider/provider.dart';
 
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../theme/app_theme.dart';
 import '../utils/formato.dart';
-import '../utils/icones.dart';
+import '../widgets/animacoes.dart';
 import '../widgets/comuns.dart';
 import '../widgets/registo.dart';
 
@@ -47,7 +50,7 @@ class MetasView extends StatelessWidget {
               ),
               FilledButton.icon(
                 onPressed: () => editarMeta(context, s, null),
-                icon: const Icon(Icons.add_rounded),
+                icon: const Icon(PhosphorIconsBold.plus),
                 label: const Text('Nova'),
               ),
             ],
@@ -57,12 +60,15 @@ class MetasView extends StatelessWidget {
         if (ativas.isEmpty)
           const Cartao(
             child: EstadoVazio(
-              Icons.flag_rounded,
+              '🎯',
               'Ainda não tens metas. Cria uma (ex.: Roupa 5.000 MT) e começa a guardar.',
             ),
           ),
         for (var i = 0; i < ativas.length; i++) ...[
-          CartaoMeta(meta: ativas[i], destaque: i == 0),
+          Surgir(
+            indice: i,
+            child: CartaoMeta(meta: ativas[i], destaque: i == 0),
+          ),
           const SizedBox(height: 12),
         ],
         if (concluidas.isNotEmpty) ...[
@@ -74,7 +80,7 @@ class MetasView extends StatelessWidget {
               child: ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const IconeCirculo(
-                  Icons.check_rounded,
+                  PhosphorIconsBold.check,
                   Cores.verde,
                   solido: true,
                   tamanho: 40,
@@ -111,14 +117,18 @@ class CartaoMeta extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: destaque ? Colors.white : Cores.roxo.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
+              Flutuar(
+                altura: 4,
+                child: Container(
+                  width: 50,
+                  height: 50,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: destaque ? Colors.white : Cores.roxo.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(17),
+                  ),
+                  child: Text(m.emoji, style: const TextStyle(fontSize: 26)),
                 ),
-                child: Icon(icone(m.icone), color: Cores.roxo),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -251,6 +261,7 @@ Future<void> depositarMeta(BuildContext context, Meta m) async {
 /// Animação de celebração + "Queres registar a compra agora?".
 Future<void> celebrarMeta(BuildContext context, Meta m) async {
   final s = context.read<AppState>();
+  lancarConfetes(context, quantidade: 140);
   final comprar = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
@@ -259,7 +270,7 @@ Future<void> celebrarMeta(BuildContext context, Meta m) async {
         duration: const Duration(milliseconds: 700),
         curve: Curves.elasticOut,
         builder: (_, v, child) => Transform.scale(scale: v, child: child),
-        child: const Icon(Icons.celebration_rounded, size: 72, color: Cores.roxo),
+        child: Text(m.emoji == '🎯' ? '🎉' : m.emoji, style: const TextStyle(fontSize: 72)),
       ),
       title: Text('Meta "${m.nome}" atingida!', textAlign: TextAlign.center),
       content: Text(
@@ -317,7 +328,8 @@ Future<void> editarMeta(BuildContext context, AppState s, Meta? m) async {
   final nomeCtl = TextEditingController(text: m?.nome ?? '');
   final alvoCtl = TextEditingController(text: m == null ? '' : '${m.valorAlvo}');
   DateTime? data = m?.dataAlvo;
-  var ic = m?.icone ?? 'roupa';
+  var ic = m?.icone ?? 'estrela';
+  var emoji = m?.emoji ?? '🎯';
   final movimentos = m == null ? <Movimento>[] : await s.repo.movimentosMeta(m.id!);
   if (!context.mounted) return;
   await showModalBottomSheet<void>(
@@ -348,12 +360,12 @@ Future<void> editarMeta(BuildContext context, AppState s, Meta? m) async {
                 cor: Theme.of(c).inputDecorationTheme.fillColor,
                 child: ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.event_rounded),
+                  leading: const Icon(PhosphorIconsBold.calendarBlank),
                   title: Text(data == null ? 'Data alvo (opcional)' : 'Até ${dataNumerica(data!)}'),
                   trailing: data == null
                       ? null
                       : IconButton(
-                          icon: const Icon(Icons.close_rounded),
+                          icon: const Icon(PhosphorIconsBold.x),
                           onPressed: () => set(() => data = null),
                         ),
                   onTap: () async {
@@ -368,12 +380,12 @@ Future<void> editarMeta(BuildContext context, AppState s, Meta? m) async {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text('Ícone', style: TextStyle(fontWeight: FontWeight.w700)),
+              const Text('Emoji', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
-              SeletorIcone(
-                icone: ic,
+              SeletorEmoji(
+                emoji: emoji,
                 cor: Cores.roxo.toARGB32(),
-                onChanged: (v) => set(() => ic = v),
+                onChanged: (v) => set(() => emoji = v),
               ),
               if (movimentos.isNotEmpty) ...[
                 const SizedBox(height: 16),
@@ -433,6 +445,7 @@ Future<void> editarMeta(BuildContext context, AppState s, Meta? m) async {
                             valorAtual: m?.valorAtual ?? 0,
                             dataAlvo: data,
                             icone: ic,
+                            emoji: emoji,
                             concluida: m?.concluida ?? false,
                           ),
                         );

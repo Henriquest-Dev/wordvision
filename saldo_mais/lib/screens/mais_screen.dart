@@ -1,13 +1,18 @@
 // Separador "Mais": atalhos para todos os ecrãs secundários.
 import 'package:material_ui/material_ui.dart';
+
+import '../theme/phosphor.dart';
+
 import 'package:provider/provider.dart';
 
 import '../services/app_state.dart';
 import '../theme/app_theme.dart';
 import '../utils/formato.dart';
+import '../widgets/animacoes.dart';
 import '../widgets/comuns.dart';
 import 'botoes_screen.dart';
 import 'conquistas_screen.dart';
+import 'dados_screen.dart';
 import 'definicoes_screen.dart';
 import 'entradas_screen.dart';
 import 'fechar_mes_screen.dart';
@@ -27,14 +32,16 @@ class MaisScreen extends StatelessWidget {
     void ir(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
 
     final atalhos = [
-      (Icons.history_rounded, 'Histórico', () => ir(const HistoricoScreen())),
-      (Icons.wifi_rounded, 'Internet', () => ir(const InternetScreen())),
-      (Icons.emoji_events_rounded, 'Conquistas', () => ir(const ConquistasScreen())),
-      (Icons.flag_rounded, 'Metas', () => abrirOrcamento(1)),
-      (Icons.shield_rounded, 'Reserva', () => abrirOrcamento(2)),
-      (Icons.receipt_long_rounded, 'Fixas', () => ir(const FixasScreen())),
-      (Icons.south_west_rounded, 'Entradas', () => ir(const EntradasMesScreen())),
-      (Icons.touch_app_rounded, 'Botões', () => ir(const BotoesScreen())),
+      ('🕘', 'Histórico', () => ir(const HistoricoScreen())),
+      ('📶', 'Internet', () => ir(const InternetScreen())),
+      ('🏆', 'Conquistas', () => ir(const ConquistasScreen())),
+      ('🎯', 'Metas', () => abrirOrcamento(1)),
+      ('🐷', 'Reserva', () => abrirOrcamento(2)),
+      ('🧾', 'Fixas', () => ir(const FixasScreen())),
+      ('💵', 'Entradas', () => ir(const EntradasMesScreen())),
+      ('👆', 'Botões', () => ir(const BotoesScreen())),
+      ('🛡️', 'Dados', () => ir(const DadosScreen())),
+      ('⚙️', 'Definições', () => ir(const DefinicoesScreen())),
     ];
 
     return SafeArea(
@@ -89,7 +96,7 @@ class MaisScreen extends StatelessWidget {
                 ),
                 IconButton.filled(
                   onPressed: () => ir(const DefinicoesScreen()),
-                  icon: const Icon(Icons.settings_rounded),
+                  icon: const Icon(PhosphorIconsBold.gearSix),
                 ),
               ],
             ),
@@ -103,25 +110,40 @@ class MaisScreen extends StatelessWidget {
             mainAxisSpacing: 14,
             childAspectRatio: 0.8,
             children: [
-              for (final a in atalhos)
-                Column(
-                  children: [
-                    Material(
-                      color: cs.surface,
-                      borderRadius: BorderRadius.circular(22),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(22),
-                        onTap: a.$3,
-                        child: SizedBox(
+              for (var i = 0; i < atalhos.length; i++)
+                Surgir(
+                  indice: i,
+                  child: Column(
+                    children: [
+                      Pressionavel(
+                        onTap: atalhos[i].$3,
+                        child: Container(
                           width: 64,
                           height: 64,
-                          child: Icon(a.$1, color: cs.primary, size: 28),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: cs.surface,
+                            borderRadius: BorderRadius.circular(22),
+                            boxShadow: eEscuro(context)
+                                ? null
+                                : [
+                                    BoxShadow(
+                                      color: Cores.roxo.withValues(alpha: 0.08),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 5),
+                                    ),
+                                  ],
+                          ),
+                          child: Text(atalhos[i].$1, style: const TextStyle(fontSize: 28)),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(a.$2, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                  ],
+                      const SizedBox(height: 6),
+                      Text(
+                        atalhos[i].$2,
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
                 ),
             ],
           ),
@@ -131,17 +153,17 @@ class MaisScreen extends StatelessWidget {
             child: Column(
               children: [
                 ListTile(
-                  leading: Icon(Icons.settings_rounded, color: cs.primary),
+                  leading: Icon(PhosphorIconsBold.gearSix, color: cs.primary),
                   title: const Text('Definições'),
                   subtitle: const Text('Perfil, limites, notificações, PIN, backup'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  trailing: const Icon(PhosphorIconsBold.caretRight),
                   onTap: () => ir(const DefinicoesScreen()),
                 ),
                 ListTile(
-                  leading: Icon(Icons.lock_clock_rounded, color: cs.primary),
+                  leading: Icon(PhosphorIconsBold.calendarCheck, color: cs.primary),
                   title: const Text('Fechar mês'),
                   subtitle: Text('Mês desde ${dataCurta(s.mes.inicio)}'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  trailing: const Icon(PhosphorIconsBold.caretRight),
                   onTap: () => ir(const FecharMesScreen()),
                 ),
               ],

@@ -2,13 +2,16 @@
 // alternados por pílulas como no modelo de estatísticas.
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../theme/phosphor.dart';
+
 import 'package:provider/provider.dart';
 
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../theme/app_theme.dart';
 import '../utils/formato.dart';
-import '../utils/icones.dart';
+import '../widgets/animacoes.dart';
 import '../widgets/comuns.dart';
 import 'gasto_form_screen.dart';
 import 'metas_screen.dart';
@@ -94,9 +97,9 @@ class _Categorias extends StatelessWidget {
                       'Gasto este mês',
                       style: TextStyle(color: Cores.roxoEscuro, fontWeight: FontWeight.w600),
                     ),
-                    Text(
-                      mt(s.totalGastosMes),
-                      style: const TextStyle(
+                    NumeroAnimado(
+                      s.totalGastosMes,
+                      estilo: const TextStyle(
                         color: Cores.roxoProfundo,
                         fontSize: 28,
                         fontWeight: FontWeight.w900,
@@ -111,22 +114,29 @@ class _Categorias extends StatelessWidget {
               ),
               FilledButton.icon(
                 onPressed: () => editarCategoria(context, s, null),
-                icon: const Icon(Icons.add_rounded),
+                icon: const Icon(PhosphorIconsBold.plus),
                 label: const Text('Nova'),
               ),
             ],
           ),
         ),
         const SizedBox(height: 14),
-        for (final c in ativas) ...[
-          _LinhaCategoria(c: c, gasto: totais[c.id] ?? 0, limite: s.limiteMensalEfetivo(c)),
+        for (var i = 0; i < ativas.length; i++) ...[
+          Surgir(
+            indice: i,
+            child: _LinhaCategoria(
+              c: ativas[i],
+              gasto: totais[ativas[i].id] ?? 0,
+              limite: s.limiteMensalEfetivo(ativas[i]),
+            ),
+          ),
           const SizedBox(height: 10),
         ],
         if (inativas.isNotEmpty) ...[
           const SecaoTitulo('Desativadas'),
           for (final c in inativas)
             ListTile(
-              leading: IconeCirculo(icone(c.icone), cs.onSurfaceVariant, tamanho: 40),
+              leading: EmojiAvatar(c.emoji, cs.onSurfaceVariant, tamanho: 40),
               title: Text(c.nome),
               trailing: TextButton(
                 onPressed: () => s.guardarCategoria(c.copyWith(ativa: true)),
@@ -160,7 +170,7 @@ class _LinhaCategoria extends StatelessWidget {
         children: [
           Row(
             children: [
-              IconeCirculo(icone(c.icone), Color(c.cor), solido: true, tamanho: 44),
+              EmojiAvatar(c.emoji, Color(c.cor), tamanho: 48),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -231,7 +241,7 @@ class CategoriaDetalheScreen extends StatelessWidget {
         title: Text(c.nome),
         actions: [
           IconButton(
-            icon: const Icon(Icons.edit_rounded),
+            icon: const Icon(PhosphorIconsBold.pencilSimple),
             onPressed: () => editarCategoria(context, s, c),
           ),
         ],
@@ -241,7 +251,7 @@ class CategoriaDetalheScreen extends StatelessWidget {
           context,
           MaterialPageRoute(builder: (_) => GastoFormScreen(categoriaInicial: categoriaId)),
         ),
-        child: const Icon(Icons.add_rounded),
+        child: const Icon(PhosphorIconsBold.plus),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 4, 18, 100),
@@ -315,7 +325,7 @@ class CategoriaDetalheScreen extends StatelessWidget {
           Cartao(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             child: gastos.isEmpty
-                ? const EstadoVazio(Icons.receipt_rounded, 'Sem gastos nesta categoria este mês.')
+                ? const EstadoVazio('🧾', 'Sem gastos nesta categoria este mês.')
                 : Column(
                     children: [
                       for (final g in gastos)
@@ -363,7 +373,8 @@ Future<void> editarCategoria(BuildContext context, AppState s, Categoria? c) asy
   final diarioCtl = TextEditingController(
     text: c == null || c.limiteDiario == 0 ? '' : '${c.limiteDiario}',
   );
-  var ic = c?.icone ?? 'outros';
+  final ic = c?.icone ?? 'outros';
+  var emoji = c?.emoji ?? '📦';
   var cor = c?.cor ?? 0xFF6C3DF4;
   var tipo = c?.tipo ?? TipoCategoria.variavel;
   final tipos = [
@@ -419,9 +430,9 @@ Future<void> editarCategoria(BuildContext context, AppState s, Categoria? c) asy
                   ),
                 ),
               const SizedBox(height: 14),
-              const Text('Ícone', style: TextStyle(fontWeight: FontWeight.w700)),
+              const Text('Emoji', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
-              SeletorIcone(icone: ic, cor: cor, onChanged: (v) => set(() => ic = v)),
+              SeletorEmoji(emoji: emoji, cor: cor, onChanged: (v) => set(() => emoji = v)),
               const SizedBox(height: 14),
               const Text('Cor', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
@@ -448,6 +459,7 @@ Future<void> editarCategoria(BuildContext context, AppState s, Categoria? c) asy
                           id: c?.id,
                           nome: nomeCtl.text.trim(),
                           icone: ic,
+                          emoji: emoji,
                           cor: cor,
                           tipo: tipo,
                           limiteMensal: tipo == TipoCategoria.diaria

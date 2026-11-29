@@ -25,6 +25,43 @@ Funciona **100% offline**: não há servidor, nem login, nem hospedagem. Os dado
 | **Backup** | Exportar/importar `.json` (guardar ou partilhar por WhatsApp/Drive), exportar mês em `.csv`, apagar tudo com confirmação dupla |
 | **Notificações** | Noite (hora configurável), manhã nos dias de aulas, alertas de limite (80% e 100% da internet), fixas, dia do salário, salário em atraso, pontuação de domingo, backup mensal; cada tipo liga/desliga |
 
+### Proteção dos dados
+
+Os dados são teus e ficam **só no telemóvel**. Não há servidor nem nuvem.
+
+- **Gravação segura:** SQLite em modo WAL com `synchronous=FULL`. Cada ação de vários passos é gravada numa **transação atómica**, ou seja, fica gravada por inteiro ou não fica. Isso cobre o salário com fixas e reserva, o extra dividido, a compra de uma meta, a retirada da reserva e o fecho do mês.
+- **Verificação a cada arranque** (`lib/services/integridade.dart`):
+  - confirma o ficheiro com `PRAGMA integrity_check`;
+  - confirma as 16 tabelas, as colunas e os índices contra o esquema declarado em `lib/database/db.dart`;
+  - repõe definições, categorias base e conquistas em falta;
+  - liga a "Outros" os registos sem categoria;
+  - deixa um único mês aberto;
+  - recalcula o saldo das metas a partir dos movimentos;
+  - repõe como "por pagar" as despesas fixas pagas cujo gasto foi apagado;
+  - remove valores inválidos.
+- **Cópias automáticas:** um ficheiro `.json` por dia na pasta privada do app, mantendo as últimas 7. Antes de importar um backup ou de apagar tudo, é feita sempre uma cópia extra. A escrita usa um ficheiro temporário e só depois o renomeia, para nunca deixar uma cópia a meio.
+- **Recuperação:** se a base de dados estiver danificada, o ficheiro é guardado à parte (`.danificado-<data>`) e os dados são recuperados da cópia mais recente.
+- **Migrações versionadas:** o esquema tem versão (v2 acrescentou os emojis) e as atualizações do app migram os dados sem perdas. Os backups antigos continuam a importar.
+- O ecrã **Mais › Dados** mostra o estado, a contagem por tabela e as cópias, com as opções "Verificar" e "Restaurar".
+
+### Design e microinterações
+
+- Ícones [Phosphor](https://phosphoricons.com) (fontes Bold/Fill incluídas em `assets/fonts`, licença MIT) e **emojis** em categorias, botões rápidos e metas, com um seletor de emoji nos editores.
+- `lib/widgets/animacoes.dart` reúne as animações do app:
+  - entrada em cascata (`Surgir`);
+  - escala ao premir com vibração (`Pressionavel`);
+  - números que contam até ao novo valor (`NumeroAnimado`);
+  - salto elástico quando um valor muda (`Saltitar`);
+  - `Pulsar`, `Flutuar` e `Acenar` (👋);
+  - esqueletos de carregamento;
+  - confetes;
+  - valor flutuante "−25 MT" ao registar;
+  - transição *fade-through* entre separadores.
+- No ecrã Hoje, o cartão principal tem um fundo "aurora" animado, um anel de progresso e um emoji de humor (😎 🙂 😬 🔥 🥶).
+- Na barra inferior, o separador ativo ganha uma pílula e o ícone salta; o botão **+** pulsa e roda ao abrir o menu.
+- O Modo Pausa tem um círculo que "respira" ao ritmo de 4 s e mostra confetes quando desistes da compra.
+- Todas as animações respeitam a opção do Android **"Remover animações"**.
+
 ### Regras de cálculo (secção 6 do enunciado)
 
 - O mês financeiro vai do dia do salário até à véspera do salário seguinte (o dia 30 em fevereiro passa a 28/29).
@@ -52,6 +89,7 @@ android/app/src/main/
   res/layout, res/xml          layouts e configuração dos widgets
 test/
   calculo_test.dart         regras de cálculo e fluxo completo (salário → fechar mês, backup)
+  integridade_test.dart     reparação de danos, transações atómicas, migração v1→v2, backups antigos
   ecras_test.dart           desenha todos os ecrãs principais (falha com erros de layout)
 ```
 

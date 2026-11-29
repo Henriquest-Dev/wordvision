@@ -4,23 +4,33 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import 'database/db.dart';
 import 'database/repo.dart';
 import 'screens/bloqueio_screen.dart';
 import 'screens/home_shell.dart';
 import 'screens/onboarding_screen.dart';
 import 'services/app_state.dart';
+import 'services/integridade.dart';
 import 'services/notificacoes.dart';
 import 'services/widget_service.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final db = await abrirBaseDados();
+  // 1. Abre a base de dados com recuperação automática em caso de corrupção.
+  final (db, avisoRecuperacao) = await abrirBaseDadosSegura();
+  // 2. Verifica e repara as tabelas antes de qualquer leitura.
+  final relatorio = await verificarEReparar(db);
   final estado = AppState(Repo(db))
+    ..avisoArranque =
+        avisoRecuperacao ??
+        (relatorio.tudoOk
+            ? null
+            : 'Verificámos os teus dados e reparámos ${relatorio.reparacoes} problema(s).')
     ..aoAtualizar = (s) async {
       Notificacoes.reagendarEmBreve(s);
       await WidgetService.atualizar(s);
+      // 3. Cópia automática diária na memória do telemóvel.
+      await CopiasLocais.guardar(s.repo);
     }
     ..aoAlertar = Notificacoes.alertar;
 

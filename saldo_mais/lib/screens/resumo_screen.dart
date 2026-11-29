@@ -1,6 +1,9 @@
 // Resumo e relatórios (4.11).
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../theme/phosphor.dart';
+
 import 'package:provider/provider.dart';
 
 import '../models/models.dart';
@@ -8,6 +11,7 @@ import '../services/app_state.dart';
 import '../services/backup.dart';
 import '../theme/app_theme.dart';
 import '../utils/formato.dart';
+import '../widgets/animacoes.dart';
 import '../widgets/comuns.dart';
 import 'fechar_mes_screen.dart';
 
@@ -37,7 +41,7 @@ class _ResumoScreenState extends State<ResumoScreen> {
               IconButton.filledTonal(
                 tooltip: 'Exportar mês (.csv)',
                 onPressed: () => Backup.exportarCsvMes(context, s),
-                icon: const Icon(Icons.table_view_rounded),
+                icon: const Icon(PhosphorIconsBold.fileCsv),
               ),
             ],
           ),
@@ -125,16 +129,16 @@ class _MesAtual extends StatelessWidget {
               crossAxisSpacing: 10,
               childAspectRatio: 1.7,
               children: [
-                _num(context, 'Recebido', recebido, Icons.south_west_rounded, Cores.verde),
-                _num(context, 'Gasto', total, Icons.north_east_rounded, Cores.vermelho),
-                _num(context, 'Poupado', s.enviadoReservaMetas, Icons.savings_rounded, Cores.roxo),
+                _num(context, 'Recebido', recebido, PhosphorIconsBold.arrowDownLeft, Cores.verde),
+                _num(context, 'Gasto', total, PhosphorIconsBold.arrowUpRight, Cores.vermelho),
                 _num(
                   context,
-                  'Sobra',
-                  s.livre,
-                  Icons.account_balance_wallet_rounded,
-                  Cores.roxoEscuro,
+                  'Poupado',
+                  s.enviadoReservaMetas,
+                  PhosphorIconsBold.piggyBank,
+                  Cores.roxo,
                 ),
+                _num(context, 'Sobra', s.livre, PhosphorIconsFill.wallet, Cores.roxoEscuro),
               ],
             ),
             const SecaoTitulo('Para onde foi o dinheiro'),
@@ -147,7 +151,7 @@ class _MesAtual extends StatelessWidget {
                       end: Alignment.bottomRight,
                     ),
               child: total == 0
-                  ? const EstadoVazio(Icons.donut_large_rounded, 'Ainda sem gastos neste mês.')
+                  ? const EstadoVazio('🍩', 'Ainda sem gastos neste mês.')
                   : Column(
                       children: [
                         SizedBox(
@@ -241,10 +245,7 @@ class _MesAtual extends StatelessWidget {
               child: SizedBox(
                 height: 180,
                 child: serie.length < 2
-                    ? const EstadoVazio(
-                        Icons.show_chart_rounded,
-                        'O gráfico aparece a partir do 2.º dia.',
-                      )
+                    ? const EstadoVazio('📈', 'O gráfico aparece a partir do 2.º dia.')
                     : LineChart(
                         LineChartData(
                           borderData: FlBorderData(show: false),
@@ -349,17 +350,17 @@ class _MesAtual extends StatelessWidget {
                     ),
                   const Divider(height: 24),
                   _linha(
-                    Icons.calendar_today_rounded,
+                    PhosphorIconsBold.calendarDots,
                     'Dia em que mais gastas',
                     total == 0 ? '—' : '${diasSemana[diaMax]} (${mt(porDiaSemana[diaMax])})',
                   ),
                   _linha(
-                    Icons.pause_circle_rounded,
+                    PhosphorIconsBold.pauseCircle,
                     'Poupado com o Modo Pausa',
                     mt(s.poupadoPausa),
                   ),
                   _linha(
-                    Icons.event_busy_rounded,
+                    PhosphorIconsBold.calendarX,
                     'Meses com "Hoje não consigo"',
                     snap.data == null ? '…' : '${snap.data!.$2}',
                   ),
@@ -373,7 +374,7 @@ class _MesAtual extends StatelessWidget {
                 context,
                 MaterialPageRoute(builder: (_) => const FecharMesScreen()),
               ),
-              icon: const Icon(Icons.lock_clock_rounded),
+              icon: const Icon(PhosphorIconsBold.calendarCheck),
               label: const Text('Fechar mês'),
             ),
           ],
@@ -396,7 +397,11 @@ class _MesAtual extends StatelessWidget {
         ),
         const Spacer(),
         FittedBox(
-          child: Text(mt(v), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          child: NumeroAnimado(
+            v,
+            duracao: const Duration(milliseconds: 1100),
+            estilo: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+          ),
         ),
       ],
     ),
@@ -445,7 +450,7 @@ class _SeisMeses extends StatelessWidget {
               child: SizedBox(
                 height: 240,
                 child: maxY == 0
-                    ? const EstadoVazio(Icons.bar_chart_rounded, 'Ainda não há meses com gastos.')
+                    ? const EstadoVazio('📊', 'Ainda não há meses com gastos.')
                     : BarChart(
                         BarChartData(
                           maxY: maxY * 1.15,
