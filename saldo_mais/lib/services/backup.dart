@@ -21,7 +21,7 @@ class Backup {
   Backup._();
 
   /// Pergunta se o utilizador quer guardar o ficheiro ou partilhar (WhatsApp/Drive).
-  static Future<void> _entregar(
+  static Future<void> entregarFicheiro(
     BuildContext context,
     String nome,
     Uint8List bytes,
@@ -34,13 +34,13 @@ class Backup {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(PhosphorIconsBold.downloadSimple),
+              leading: const Icon(PhosphorIconsRegular.downloadSimple),
               title: const Text('Guardar no telemóvel'),
               subtitle: const Text('Escolhe a pasta (ex.: Downloads)'),
               onTap: () => Navigator.pop(c, 'guardar'),
             ),
             ListTile(
-              leading: const Icon(PhosphorIconsBold.shareNetwork),
+              leading: const Icon(PhosphorIconsRegular.shareNetwork),
               title: const Text('Partilhar'),
               subtitle: const Text('WhatsApp, Google Drive, e-mail…'),
               onTap: () => Navigator.pop(c, 'partilhar'),
@@ -76,7 +76,12 @@ class Backup {
     });
     final nome = 'saldo_mais_backup_${chaveData(DateTime.now())}.json';
     if (!context.mounted) return;
-    await _entregar(context, nome, Uint8List.fromList(utf8.encode(json)), 'application/json');
+    await entregarFicheiro(
+      context,
+      nome,
+      Uint8List.fromList(utf8.encode(json)),
+      'application/json',
+    );
     await s.gravarConfig({'ultimo_backup': DateTime.now().toIso8601String()});
   }
 
@@ -149,6 +154,6 @@ class Backup {
     linhas.addAll(itens.map((i) => i.$2));
     final bytes = Uint8List.fromList([0xEF, 0xBB, 0xBF, ...utf8.encode(linhas.join('\r\n'))]);
     final nome = 'saldo_mais_${s.mes.ano}_${s.mes.mes.toString().padLeft(2, '0')}.csv';
-    await _entregar(context, nome, bytes, 'text/csv');
+    await entregarFicheiro(context, nome, bytes, 'text/csv');
   }
 }

@@ -71,14 +71,14 @@ class InternetScreen extends StatelessWidget {
         actions: [
           IconButton(
             tooltip: 'Limites',
-            icon: const Icon(PhosphorIconsBold.slidersHorizontal),
+            icon: const Icon(PhosphorIconsRegular.slidersHorizontal),
             onPressed: () => _editarLimites(context, s),
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _novoPacote(context, s),
-        icon: const Icon(PhosphorIconsBold.plus),
+        icon: const Icon(PhosphorIconsRegular.plus),
         label: const Text('Pacote'),
       ),
       body: FutureBuilder<_Dados>(
@@ -90,35 +90,29 @@ class InternetScreen extends StatelessWidget {
             children: [
               // Cartão do mês com barra de progresso do limite.
               Cartao(
-                gradiente: LinearGradient(
-                  colors: frac > 1
-                      ? [Cores.vermelho, const Color(0xFFE57373)]
-                      : [Cores.roxoProfundo, Cores.roxo],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                gradiente: Cores.gradienteSaldo,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Internet este mês', style: TextStyle(color: Colors.white70)),
+                    const Text('Internet este mês', style: TextStyle(color: Cores.muted)),
                     const SizedBox(height: 4),
                     NumeroAnimado(
                       s.netMesValor,
                       estilo: const TextStyle(
-                        color: Colors.white,
+                        color: Cores.tinta,
                         fontSize: 34,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
                     Text(
                       'de ${mt(lim)} · ${(frac * 100).round()}%',
-                      style: const TextStyle(color: Colors.white),
+                      style: const TextStyle(color: Cores.muted),
                     ),
                     const SizedBox(height: 12),
                     BarraProgresso(
                       frac,
-                      frac > 0.8 ? Cores.amarelo : Colors.white,
-                      fundo: Colors.white24,
+                      frac > 1 ? Cores.vermelho : (frac > 0.8 ? Cores.amarelo : Cores.roxo),
+                      fundo: Colors.white,
                     ),
                   ],
                 ),
@@ -186,7 +180,7 @@ class InternetScreen extends StatelessWidget {
                   children: [
                     const Row(
                       children: [
-                        Icon(PhosphorIconsBold.lightbulb, color: Cores.roxo),
+                        Icon(PhosphorIconsRegular.lightbulb, color: Cores.roxo),
                         SizedBox(width: 8),
                         Text(
                           'Em perspetiva',
@@ -216,13 +210,13 @@ class InternetScreen extends StatelessWidget {
                 children: [
                   _info(
                     context,
-                    PhosphorIconsBold.piggyBank,
+                    PhosphorIconsRegular.piggyBank,
                     'Poupado com o Modo Pausa',
                     mt(s.poupadoPausa),
                   ),
                   _info(
                     context,
-                    PhosphorIconsBold.fire,
+                    PhosphorIconsRegular.fire,
                     'Sequência dentro do limite',
                     d == null
                         ? '…'
@@ -230,7 +224,7 @@ class InternetScreen extends StatelessWidget {
                   ),
                   _info(
                     context,
-                    PhosphorIconsBold.arrowsLeftRight,
+                    PhosphorIconsRegular.arrowsLeftRight,
                     'vs mês passado',
                     d?.mesAnterior == null
                         ? 'Sem dados'
@@ -240,7 +234,7 @@ class InternetScreen extends StatelessWidget {
                   ),
                   _info(
                     context,
-                    PhosphorIconsBold.cellSignalFull,
+                    PhosphorIconsRegular.cellSignalFull,
                     'Custo médio por GB',
                     d?.custoGb == null ? 'Indica os MB' : mt(d!.custoGb!),
                   ),
@@ -372,7 +366,7 @@ class InternetScreen extends StatelessWidget {
         ),
         barTouchData: BarTouchData(
           touchTooltipData: BarTouchTooltipData(
-            getTooltipColor: (_) => Cores.roxoProfundo,
+            getTooltipColor: (_) => const Color(0xFF1C1B22),
             getTooltipItem: (g, a, r, b) => BarTooltipItem(
               mt(r.toY.round(), forcar: true),
               const TextStyle(color: Colors.white),
@@ -449,7 +443,7 @@ class InternetScreen extends StatelessWidget {
             ),
             IconButton.filledTonal(
               onPressed: () => set(() => estado['pacotes'] = (estado['pacotes']! - 1).clamp(1, 10)),
-              icon: const Icon(PhosphorIconsBold.minus),
+              icon: const Icon(PhosphorIconsRegular.minus),
             ),
             SizedBox(
               width: 36,
@@ -461,7 +455,7 @@ class InternetScreen extends StatelessWidget {
             ),
             IconButton.filledTonal(
               onPressed: () => set(() => estado['pacotes'] = (estado['pacotes']! + 1).clamp(1, 10)),
-              icon: const Icon(PhosphorIconsBold.plus),
+              icon: const Icon(PhosphorIconsRegular.plus),
             ),
           ],
         ),
@@ -472,7 +466,7 @@ class InternetScreen extends StatelessWidget {
             ),
             IconButton.filledTonal(
               onPressed: () => set(() => estado['dia'] = (estado['dia']! - 5).clamp(0, 500)),
-              icon: const Icon(PhosphorIconsBold.minus),
+              icon: const Icon(PhosphorIconsRegular.minus),
             ),
             SizedBox(
               width: 72,
@@ -484,7 +478,7 @@ class InternetScreen extends StatelessWidget {
             ),
             IconButton.filledTonal(
               onPressed: () => set(() => estado['dia'] = (estado['dia']! + 5).clamp(0, 500)),
-              icon: const Icon(PhosphorIconsBold.plus),
+              icon: const Icon(PhosphorIconsRegular.plus),
             ),
           ],
         ),
@@ -526,8 +520,8 @@ Future<void> editarLimiteSheet(
               Container(
                 width: 84,
                 height: 84,
-                decoration: const BoxDecoration(color: Cores.roxoProfundo, shape: BoxShape.circle),
-                child: const Icon(PhosphorIconsFill.wallet, color: Colors.white, size: 38),
+                decoration: const BoxDecoration(color: Cores.lilas, shape: BoxShape.circle),
+                child: const Icon(PhosphorIconsRegular.wifiHigh, color: Cores.roxo, size: 36),
               ),
               const SizedBox(height: 14),
               Text(
@@ -564,7 +558,10 @@ Future<void> editarLimiteSheet(
                 children: [
                   Expanded(
                     child: FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: Cores.roxoProfundo),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Cores.cinzaMedio,
+                        foregroundColor: Cores.tinta,
+                      ),
                       onPressed: () => set(() => valor = 0),
                       child: const Text('Limpar'),
                     ),

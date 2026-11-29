@@ -1,4 +1,5 @@
-// Animações e microinterações do Saldo+.
+// Animações e microinterações do Saldo+: discretas e rápidas (entrada suave,
+// escala ao premir, números que contam). Nada de efeitos chamativos.
 // Todas respeitam a opção de acessibilidade "remover animações" do Android
 // (MediaQuery.disableAnimations): nesse caso aparecem sem movimento.
 import 'dart:math' as math;
@@ -6,7 +7,6 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_theme.dart';
 import '../utils/formato.dart';
 
 /// Curvas e durações usadas em todo o app (consistência = sensação premium).
@@ -36,7 +36,7 @@ class Surgir extends StatefulWidget {
     required this.child,
     this.indice = 0,
     this.atraso = Duration.zero,
-    this.deslocamento = 18,
+    this.deslocamento = 10,
   });
 
   @override
@@ -44,13 +44,16 @@ class Surgir extends StatefulWidget {
 }
 
 class _SurgirState extends State<Surgir> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: Mov.lento);
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  );
   late final Animation<double> _t = CurvedAnimation(parent: _c, curve: Mov.entrada);
 
   @override
   void initState() {
     super.initState();
-    final atraso = widget.atraso + Duration(milliseconds: 55 * widget.indice.clamp(0, 12));
+    final atraso = widget.atraso + Duration(milliseconds: 40 * widget.indice.clamp(0, 10));
     Future<void>.delayed(atraso, () {
       if (mounted) _c.forward();
     });
@@ -72,7 +75,7 @@ class _SurgirState extends State<Surgir> with SingleTickerProviderStateMixin {
         opacity: _t.value,
         child: Transform.translate(
           offset: Offset(0, widget.deslocamento * (1 - _t.value)),
-          child: Transform.scale(scale: 0.97 + 0.03 * _t.value, child: child),
+          child: child,
         ),
       ),
     );
@@ -94,7 +97,7 @@ class Pressionavel extends StatefulWidget {
     required this.child,
     this.onTap,
     this.onLongPress,
-    this.escala = 0.94,
+    this.escala = 0.97,
     this.vibrar = true,
   });
 
@@ -301,89 +304,6 @@ class _PulsarState extends State<Pulsar> with SingleTickerProviderStateMixin {
   }
 }
 
-/// Flutua suavemente para cima e para baixo (ilustrações com emoji).
-class Flutuar extends StatefulWidget {
-  final Widget child;
-  final double altura;
-  const Flutuar({super.key, required this.child, this.altura = 8});
-
-  @override
-  State<Flutuar> createState() => _FlutuarState();
-}
-
-class _FlutuarState extends State<Flutuar> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2400),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!semMovimento(context) && !_c.isAnimating) _c.repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _c,
-    child: widget.child,
-    builder: (_, child) => Transform.translate(
-      offset: Offset(0, -widget.altura * Curves.easeInOut.transform(_c.value)),
-      child: child,
-    ),
-  );
-}
-
-/// Acena uma vez (ex.: 👋 na saudação) e repete de vez em quando.
-class Acenar extends StatefulWidget {
-  final Widget child;
-  const Acenar({super.key, required this.child});
-
-  @override
-  State<Acenar> createState() => _AcenarState();
-}
-
-class _AcenarState extends State<Acenar> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1400),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    Future<void>.delayed(const Duration(milliseconds: 500), () {
-      if (mounted && !semMovimento(context)) _c.forward(from: 0);
-    });
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTap: () => _c.forward(from: 0),
-    child: AnimatedBuilder(
-      animation: _c,
-      child: widget.child,
-      builder: (_, child) {
-        final t = _c.value;
-        final ang = math.sin(t * math.pi * 6) * 0.45 * (1 - t);
-        return Transform.rotate(angle: ang, alignment: const Alignment(0.2, 0.8), child: child);
-      },
-    ),
-  );
-}
-
 // ───────────────────────── Esqueleto (carregamento) ─────────────────────────
 
 /// Linhas cinzentas com brilho a passar, enquanto os dados carregam.
@@ -438,175 +358,6 @@ class _EsqueletoState extends State<Esqueleto> with SingleTickerProviderStateMix
       ),
     );
   }
-}
-
-// ───────────────────────── Overlays: confetes e valor flutuante ─────────────────────────
-
-/// Chuva de confetes por cima do ecrã (metas, conquistas, mês com sobra).
-void lancarConfetes(BuildContext context, {int quantidade = 90}) {
-  if (semMovimento(context)) return;
-  final overlay = Overlay.maybeOf(context, rootOverlay: true);
-  if (overlay == null) return;
-  HapticFeedback.heavyImpact();
-  late OverlayEntry entrada;
-  entrada = OverlayEntry(
-    builder: (_) => IgnorePointer(
-      child: _Confetes(quantidade: quantidade, aoTerminar: () => entrada.remove()),
-    ),
-  );
-  overlay.insert(entrada);
-}
-
-class _Particula {
-  final double x, vx, vy, rot, vrot, tamanho;
-  final Color cor;
-  final bool circulo;
-  _Particula(math.Random r)
-    : x = r.nextDouble(),
-      vx = (r.nextDouble() - 0.5) * 0.5,
-      vy = 0.35 + r.nextDouble() * 0.75,
-      rot = r.nextDouble() * math.pi,
-      vrot = (r.nextDouble() - 0.5) * 12,
-      tamanho = 6 + r.nextDouble() * 7,
-      circulo = r.nextBool(),
-      cor = const [
-        Cores.roxo,
-        Cores.lilasForte,
-        Color(0xFFFFD54F),
-        Cores.verde,
-        Color(0xFFFF6B9D),
-        Color(0xFF4FC3F7),
-      ][r.nextInt(6)];
-}
-
-class _Confetes extends StatefulWidget {
-  final int quantidade;
-  final VoidCallback aoTerminar;
-  const _Confetes({required this.quantidade, required this.aoTerminar});
-
-  @override
-  State<_Confetes> createState() => _ConfetesState();
-}
-
-class _ConfetesState extends State<_Confetes> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2600),
-  );
-  late final List<_Particula> _p = List.generate(
-    widget.quantidade,
-    (_) => _Particula(math.Random()),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    _c.forward().whenComplete(widget.aoTerminar);
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _c,
-    builder: (_, _) => CustomPaint(size: Size.infinite, painter: _PintorConfetes(_p, _c.value)),
-  );
-}
-
-class _PintorConfetes extends CustomPainter {
-  final List<_Particula> p;
-  final double t;
-  _PintorConfetes(this.p, this.t);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint();
-    for (final q in p) {
-      // Lançados do topo, com "gravidade" e oscilação lateral.
-      final x = (q.x + q.vx * t + math.sin(t * 9 + q.rot) * 0.02) * size.width;
-      final y = (-0.1 + q.vy * t + 0.6 * t * t) * size.height;
-      paint.color = q.cor.withValues(alpha: (1 - math.max(0.0, t - 0.75) * 4).clamp(0.0, 1.0));
-      canvas.save();
-      canvas.translate(x, y);
-      canvas.rotate(q.rot + q.vrot * t);
-      if (q.circulo) {
-        canvas.drawCircle(Offset.zero, q.tamanho / 2.4, paint);
-      } else {
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset.zero, width: q.tamanho, height: q.tamanho * 0.45),
-            const Radius.circular(2),
-          ),
-          paint,
-        );
-      }
-      canvas.restore();
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PintorConfetes old) => old.t != t;
-}
-
-/// Mostra um texto que sobe e desaparece a partir de [contexto]
-/// (ex.: "−25 MT" saindo do botão rápido tocado).
-void mostrarFlutuante(BuildContext contexto, String texto, {Color cor = Cores.roxo}) {
-  if (semMovimento(contexto)) return;
-  final overlay = Overlay.maybeOf(contexto, rootOverlay: true);
-  final box = contexto.findRenderObject() as RenderBox?;
-  if (overlay == null || box == null || !box.attached) return;
-  final centro = box.localToGlobal(box.size.center(Offset.zero));
-  late OverlayEntry e;
-  e = OverlayEntry(
-    builder: (_) => Positioned(
-      left: centro.dx - 60,
-      top: centro.dy - 20,
-      width: 120,
-      child: IgnorePointer(
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 900),
-          curve: Curves.easeOutCubic,
-          onEnd: () => e.remove(),
-          builder: (_, t, child) => Opacity(
-            opacity: t < 0.6 ? 1 : (1 - (t - 0.6) / 0.4),
-            child: Transform.translate(
-              offset: Offset(0, -70 * t),
-              child: Transform.scale(
-                scale: 0.8 + 0.4 * Curves.elasticOut.transform(math.min(1.0, t * 1.6)),
-                child: child,
-              ),
-            ),
-          ),
-          child: Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: cor,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [BoxShadow(color: cor.withValues(alpha: 0.4), blurRadius: 12)],
-              ),
-              child: Text(
-                texto,
-                style: const TextStyle(
-                  fontFamily: 'Roboto',
-                  color: Colors.white,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 15,
-                  decoration: TextDecoration.none,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-  overlay.insert(e);
 }
 
 // ───────────────────────── Transição entre separadores ─────────────────────────

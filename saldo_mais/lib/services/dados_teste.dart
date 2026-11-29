@@ -18,11 +18,10 @@ Future<void> carregarDadosTeste(AppState s) async {
       nome: 'Roupa',
       valorAlvo: 5000,
       icone: 'roupa',
-      emoji: '👕',
       dataAlvo: s.hoje.add(const Duration(days: 75)),
     ),
   );
-  await s.guardarMeta(Meta(nome: 'Portátil novo', valorAlvo: 25000, icone: 'portatil', emoji: '💻'));
+  await s.guardarMeta(Meta(nome: 'Portátil novo', valorAlvo: 25000, icone: 'portatil'));
   final roupa = s.metas.firstWhere((m) => m.nome == 'Roupa');
   await repo.movimentarMeta(roupa.id!, 1200, 'Depósito', s.mes.id);
 
@@ -75,4 +74,19 @@ Future<void> carregarDadosTeste(AppState s) async {
   }
   await repo.registarPausa(25, 'desistiu', 'lazer');
   await s.carregar();
+  await s.adicionarPagamento(
+    nome: 'Propina de dezembro',
+    valor: 1500,
+    prioritario: true,
+    data: s.hoje.add(const Duration(days: 3)),
+  );
+  await s.adicionarPagamento(nome: 'Sapatilhas', valor: 800, prioritario: false);
+  await s.adicionarPagamento(
+    nome: 'Recarga Vodacom',
+    valor: 200,
+    prioritario: true,
+    data: s.hoje.add(const Duration(days: 1)),
+  );
+  await s.receberExtra(descricao: 'Website para cliente', valor: 3000);
+  await s.declararEmergencia(tipo: 'saude', descricao: 'Farmácia', valor: 350);
 }

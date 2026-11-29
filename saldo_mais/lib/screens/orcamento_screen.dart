@@ -1,5 +1,4 @@
-// Separador "Orçamento": categorias (4.7), metas (4.8) e reserva (4.9),
-// alternados por pílulas como no modelo de estatísticas.
+// Categorias: detalhe (gastos do mês, total, média e gráfico) e editor.
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,208 +8,9 @@ import 'package:provider/provider.dart';
 
 import '../models/models.dart';
 import '../services/app_state.dart';
-import '../theme/app_theme.dart';
 import '../utils/formato.dart';
-import '../widgets/animacoes.dart';
 import '../widgets/comuns.dart';
 import 'gasto_form_screen.dart';
-import 'metas_screen.dart';
-import 'reserva_screen.dart';
-
-class OrcamentoScreen extends StatefulWidget {
-  /// 0 categorias · 1 metas · 2 reserva
-  final int separadorInicial;
-  const OrcamentoScreen({super.key, this.separadorInicial = 0});
-
-  @override
-  State<OrcamentoScreen> createState() => OrcamentoScreenState();
-}
-
-class OrcamentoScreenState extends State<OrcamentoScreen> {
-  late int sep = widget.separadorInicial;
-
-  void mostrar(int i) => setState(() => sep = i);
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      bottom: false,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
-            child: Column(
-              children: [
-                const Row(
-                  children: [
-                    Text('Orçamento', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                PilulaSegmentos<int>(
-                  opcoes: const [(0, 'Categorias'), (1, 'Metas'), (2, 'Reserva')],
-                  selecionado: sep,
-                  onChanged: mostrar,
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: switch (sep) {
-              0 => const _Categorias(),
-              1 => const MetasView(),
-              _ => const ReservaView(),
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Categorias extends StatelessWidget {
-  const _Categorias();
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.watch<AppState>();
-    final cs = Theme.of(context).colorScheme;
-    final totais = <int, int>{};
-    for (final g in s.gastosMes) {
-      totais[g.categoriaId] = (totais[g.categoriaId] ?? 0) + g.valor;
-    }
-    final ativas = s.categorias.where((c) => c.ativa).toList();
-    final inativas = s.categorias.where((c) => !c.ativa).toList();
-    final totalLimites = ativas.fold(0, (a, c) => a + s.limiteMensalEfetivo(c));
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 0, 18, 120),
-      children: [
-        Cartao(
-          gradiente: const LinearGradient(colors: [Cores.lilas, Cores.lilasMedio]),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Gasto este mês',
-                      style: TextStyle(color: Cores.roxoEscuro, fontWeight: FontWeight.w600),
-                    ),
-                    NumeroAnimado(
-                      s.totalGastosMes,
-                      estilo: const TextStyle(
-                        color: Cores.roxoProfundo,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    Text(
-                      'Limites somados: ${mt(totalLimites)}',
-                      style: const TextStyle(color: Cores.roxoEscuro, fontSize: 13),
-                    ),
-                  ],
-                ),
-              ),
-              FilledButton.icon(
-                onPressed: () => editarCategoria(context, s, null),
-                icon: const Icon(PhosphorIconsBold.plus),
-                label: const Text('Nova'),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        for (var i = 0; i < ativas.length; i++) ...[
-          Surgir(
-            indice: i,
-            child: _LinhaCategoria(
-              c: ativas[i],
-              gasto: totais[ativas[i].id] ?? 0,
-              limite: s.limiteMensalEfetivo(ativas[i]),
-            ),
-          ),
-          const SizedBox(height: 10),
-        ],
-        if (inativas.isNotEmpty) ...[
-          const SecaoTitulo('Desativadas'),
-          for (final c in inativas)
-            ListTile(
-              leading: EmojiAvatar(c.emoji, cs.onSurfaceVariant, tamanho: 40),
-              title: Text(c.nome),
-              trailing: TextButton(
-                onPressed: () => s.guardarCategoria(c.copyWith(ativa: true)),
-                child: const Text('Ativar'),
-              ),
-            ),
-        ],
-      ],
-    );
-  }
-}
-
-class _LinhaCategoria extends StatelessWidget {
-  final Categoria c;
-  final int gasto;
-  final int limite;
-  const _LinhaCategoria({required this.c, required this.gasto, required this.limite});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final frac = limite > 0 ? gasto / limite : 0.0;
-    final cor = limite > 0 ? corEstado(frac) : Color(c.cor);
-    return Cartao(
-      padding: const EdgeInsets.all(16),
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => CategoriaDetalheScreen(categoriaId: c.id!)),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              EmojiAvatar(c.emoji, Color(c.cor), tamanho: 48),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      c.nome,
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5),
-                    ),
-                    Text(
-                      limite > 0
-                          ? '${mt(gasto)} de ${mt(limite)}${c.tipo == TipoCategoria.diaria ? ' (${mt(c.limiteDiario, forcar: true)}/dia)' : ''}'
-                          : '${mt(gasto)} · sem limite',
-                      style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5),
-                    ),
-                  ],
-                ),
-              ),
-              if (limite > 0)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      gasto > limite ? 'Passou' : 'Restam',
-                      style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11.5),
-                    ),
-                    Text(
-                      mt((limite - gasto).abs()),
-                      style: TextStyle(fontWeight: FontWeight.w800, color: cor),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-          if (limite > 0) ...[const SizedBox(height: 12), BarraProgresso(frac, cor, altura: 8)],
-        ],
-      ),
-    );
-  }
-}
 
 /// Detalhe de uma categoria: gastos do mês, total, média diária e gráfico.
 class CategoriaDetalheScreen extends StatelessWidget {
@@ -241,7 +41,7 @@ class CategoriaDetalheScreen extends StatelessWidget {
         title: Text(c.nome),
         actions: [
           IconButton(
-            icon: const Icon(PhosphorIconsBold.pencilSimple),
+            icon: const Icon(PhosphorIconsRegular.pencilSimple),
             onPressed: () => editarCategoria(context, s, c),
           ),
         ],
@@ -251,7 +51,7 @@ class CategoriaDetalheScreen extends StatelessWidget {
           context,
           MaterialPageRoute(builder: (_) => GastoFormScreen(categoriaInicial: categoriaId)),
         ),
-        child: const Icon(PhosphorIconsBold.plus),
+        child: const Icon(PhosphorIconsRegular.plus),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 4, 18, 100),
@@ -325,7 +125,10 @@ class CategoriaDetalheScreen extends StatelessWidget {
           Cartao(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             child: gastos.isEmpty
-                ? const EstadoVazio('🧾', 'Sem gastos nesta categoria este mês.')
+                ? const EstadoVazio(
+                    PhosphorIconsRegular.receipt,
+                    'Sem gastos nesta categoria este mês.',
+                  )
                 : Column(
                     children: [
                       for (final g in gastos)
@@ -373,7 +176,7 @@ Future<void> editarCategoria(BuildContext context, AppState s, Categoria? c) asy
   final diarioCtl = TextEditingController(
     text: c == null || c.limiteDiario == 0 ? '' : '${c.limiteDiario}',
   );
-  final ic = c?.icone ?? 'outros';
+  var ic = c?.icone ?? 'outros';
   var emoji = c?.emoji ?? '📦';
   var cor = c?.cor ?? 0xFF6C3DF4;
   var tipo = c?.tipo ?? TipoCategoria.variavel;
@@ -430,13 +233,9 @@ Future<void> editarCategoria(BuildContext context, AppState s, Categoria? c) asy
                   ),
                 ),
               const SizedBox(height: 14),
-              const Text('Emoji', style: TextStyle(fontWeight: FontWeight.w700)),
+              const Text('Ícone', style: TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
-              SeletorEmoji(emoji: emoji, cor: cor, onChanged: (v) => set(() => emoji = v)),
-              const SizedBox(height: 14),
-              const Text('Cor', style: TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              SeletorCor(cor: cor, onChanged: (v) => set(() => cor = v)),
+              SeletorIcone(icone: ic, onChanged: (v) => set(() => ic = v)),
               const SizedBox(height: 20),
               Row(
                 children: [

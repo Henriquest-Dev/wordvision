@@ -7,17 +7,18 @@ import '../models/models.dart';
 import '../services/app_state.dart';
 import '../services/calculo.dart';
 import '../theme/app_theme.dart';
+import '../theme/phosphor.dart';
 import '../utils/formato.dart';
 import '../widgets/animacoes.dart';
 import '../widgets/comuns.dart';
 
 /// Emoji de cada conquista.
-const _emojiConquista = {
-  'net7': '📶',
-  'meta1': '🎯',
-  'mes_sobra': '💰',
-  'pausa1000': '🧘',
-  'semanas4': '👑',
+const _iconeConquista = {
+  'net7': PhosphorIconsRegular.wifiHigh,
+  'meta1': PhosphorIconsRegular.flag,
+  'mes_sobra': PhosphorIconsRegular.money,
+  'pausa1000': PhosphorIconsRegular.pauseCircle,
+  'semanas4': PhosphorIconsRegular.trophy,
 };
 
 class ConquistasScreen extends StatelessWidget {
@@ -42,11 +43,7 @@ class ConquistasScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(18, 4, 18, 32),
             children: [
               Cartao(
-                gradiente: const LinearGradient(
-                  colors: [Cores.roxoProfundo, Cores.roxo],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                gradiente: Cores.gradienteSaldo,
                 child: Row(
                   children: [
                     SizedBox(
@@ -60,14 +57,14 @@ class ConquistasScreen extends StatelessWidget {
                               value: s.pontosSemana / 70,
                               strokeWidth: 9,
                               color: Color(nivel.cor),
-                              backgroundColor: Colors.white24,
+                              backgroundColor: Colors.white,
                               strokeCap: StrokeCap.round,
                             ),
                           ),
                           Text(
                             '${s.pontosSemana}',
                             style: const TextStyle(
-                              color: Colors.white,
+                              color: Cores.tinta,
                               fontSize: 28,
                               fontWeight: FontWeight.w900,
                             ),
@@ -80,11 +77,11 @@ class ConquistasScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Esta semana', style: TextStyle(color: Colors.white70)),
+                          const Text('Esta semana', style: TextStyle(color: Cores.muted)),
                           Text(
                             nivel.nome,
                             style: const TextStyle(
-                              color: Colors.white,
+                              color: Cores.tinta,
                               fontSize: 20,
                               fontWeight: FontWeight.w900,
                             ),
@@ -92,7 +89,7 @@ class ConquistasScreen extends StatelessWidget {
                           const SizedBox(height: 4),
                           Text(
                             '${dif >= 0 ? '+' : ''}$dif que a semana passada',
-                            style: const TextStyle(color: Colors.white),
+                            style: const TextStyle(color: Cores.muted),
                           ),
                         ],
                       ),
@@ -133,7 +130,7 @@ class ConquistasScreen extends StatelessWidget {
                                 SizedBox(
                                   width: 92,
                                   child: Text(
-                                    futuro || p == null ? '—' : '${p.total} pts ${_icones(p)}',
+                                    futuro || p == null ? '—' : '${p.total} pts',
                                     textAlign: TextAlign.right,
                                     style: const TextStyle(fontWeight: FontWeight.w700),
                                   ),
@@ -246,31 +243,16 @@ class ConquistasScreen extends StatelessWidget {
                               height: 64,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                gradient: c.desbloqueada
-                                    ? const LinearGradient(
-                                        colors: [Color(0xFFF7D774), Cores.dourado],
-                                      )
-                                    : null,
-                                color: c.desbloqueada
-                                    ? null
-                                    : cs.onSurfaceVariant.withValues(alpha: 0.15),
+                                color: c.desbloqueada ? Cores.roxo : cs.surface,
                               ),
                               alignment: Alignment.center,
-                              child: c.desbloqueada
-                                  ? Pulsar(
-                                      escala: 1.1,
-                                      child: Text(
-                                        _emojiConquista[c.id] ?? '🏆',
-                                        style: const TextStyle(fontSize: 32),
-                                      ),
-                                    )
-                                  : Opacity(
-                                      opacity: 0.45,
-                                      child: Text(
-                                        _emojiConquista[c.id] ?? '🔒',
-                                        style: const TextStyle(fontSize: 30, color: Colors.black),
-                                      ),
-                                    ),
+                              child: Icon(
+                                c.desbloqueada
+                                    ? (_iconeConquista[c.id] ?? PhosphorIconsRegular.trophy)
+                                    : PhosphorIconsRegular.lock,
+                                size: 28,
+                                color: c.desbloqueada ? Colors.white : cs.onSurfaceVariant,
+                              ),
                             ),
                             const SizedBox(height: 10),
                             Text(
@@ -307,7 +289,4 @@ class ConquistasScreen extends StatelessWidget {
       ),
     );
   }
-
-  String _icones(PontuacaoDia p) =>
-      '${p.internet > 0 ? '📶' : ''}${p.orcamento > 0 ? '💰' : ''}${p.registo > 0 ? '📝' : ''}${p.pausa > 0 ? '⏸' : ''}';
 }

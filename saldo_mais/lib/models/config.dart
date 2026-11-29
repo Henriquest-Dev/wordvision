@@ -8,6 +8,10 @@ class Config {
   static const padrao = <String, String>{
     'nome': '',
     'salario': '5000',
+    'extra_medio': '0', // outras entradas, média por mês (questionário)
+    'extra_desc': '',
+    'comida_valor_dia': '45', // quanto gasta num dia em que come fora
+    'comida_dias_semana': '5', // em quantos dias por semana come fora
     'dia_salario': '30',
     'dias_aulas': '1,2,3,4,5', // 1 = segunda ... 7 = domingo
     'transporte_dia': '60',

@@ -76,7 +76,7 @@ class DefinicoesScreen extends StatelessWidget {
       leading: Icon(i, color: cs.primary),
       title: Text(t),
       subtitle: sub == null ? null : Text(sub),
-      trailing: const Icon(PhosphorIconsBold.caretRight),
+      trailing: const Icon(PhosphorIconsRegular.caretRight),
       onTap: onTap,
     );
 
@@ -104,13 +104,13 @@ class DefinicoesScreen extends StatelessWidget {
               () => texto('nome', 'Nome'),
             ),
             tile(
-              PhosphorIconsBold.money,
+              PhosphorIconsRegular.money,
               'Salário',
               mt(c.salario, forcar: true),
               () => valor('salario', 'Salário'),
             ),
             tile(
-              PhosphorIconsBold.calendarBlank,
+              PhosphorIconsRegular.calendarBlank,
               'Dia do salário',
               'Dia ${c.diaSalario} de cada mês',
               () async {
@@ -123,7 +123,7 @@ class DefinicoesScreen extends StatelessWidget {
               },
             ),
             tile(
-              PhosphorIconsBold.receipt,
+              PhosphorIconsRegular.receipt,
               'Despesas fixas',
               null,
               () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FixasScreen())),
@@ -150,19 +150,19 @@ class DefinicoesScreen extends StatelessWidget {
               ),
             ),
             tile(
-              PhosphorIconsBold.bus,
+              PhosphorIconsRegular.bus,
               'Transporte por dia de aulas',
               mt(s.catTransporte?.limiteDiario ?? c.transporteDia, forcar: true),
               () => limiteDiario(s.catTransporte, 'transporte_dia', 'Transporte por dia'),
             ),
             tile(
-              PhosphorIconsBold.forkKnife,
+              PhosphorIconsRegular.forkKnife,
               'Comida fora por dia',
               mt(s.catComida?.limiteDiario ?? c.comidaDia, forcar: true),
               () => limiteDiario(s.catComida, 'comida_dia', 'Comida por dia'),
             ),
             tile(
-              PhosphorIconsBold.wifiHigh,
+              PhosphorIconsRegular.wifiHigh,
               'Limites de internet',
               '${plural(c.internetDiaPacotes, 'pacote', 'pacotes')}/dia · ${mt(s.limiteNetMes, forcar: true)}/mês',
               () => Navigator.push(
@@ -171,7 +171,7 @@ class DefinicoesScreen extends StatelessWidget {
               ),
             ),
             tile(
-              PhosphorIconsBold.handTap,
+              PhosphorIconsRegular.handTap,
               'Botões rápidos',
               '${s.botoes.length} de $maxBotoes',
               () =>
@@ -189,20 +189,20 @@ class DefinicoesScreen extends StatelessWidget {
             ),
             if (c.texto('reserva_modo') == 'pct')
               tile(
-                PhosphorIconsBold.percent,
+                PhosphorIconsRegular.percent,
                 'Percentagem do salário',
                 '${c.inteiro('reserva_pct')}%',
                 () => valor('reserva_pct', 'Percentagem (%)'),
               )
             else
               tile(
-                PhosphorIconsBold.piggyBank,
+                PhosphorIconsRegular.piggyBank,
                 'Valor por salário',
                 mt(c.inteiro('reserva_valor'), forcar: true),
                 () => valor('reserva_valor', 'Valor para a reserva'),
               ),
             tile(
-              PhosphorIconsBold.flag,
+              PhosphorIconsRegular.flag,
               'Meta da reserva',
               mt(c.inteiro('reserva_meta'), forcar: true),
               () => valor('reserva_meta', 'Meta da reserva'),
@@ -247,14 +247,14 @@ class DefinicoesScreen extends StatelessWidget {
           grupo('Notificações', [
             sw('notif_noite', 'Lembrete à noite', sub: 'Registaste os gastos de hoje?'),
             tile(
-              PhosphorIconsBold.clock,
+              PhosphorIconsRegular.clock,
               'Hora do lembrete da noite',
               c.texto('hora_noite'),
               () => horaCfg('hora_noite'),
             ),
             sw('notif_manha', 'Aviso de manhã (dias de aulas)', sub: 'Hoje podes gastar X MT'),
             tile(
-              PhosphorIconsBold.sun,
+              PhosphorIconsRegular.sun,
               'Hora do aviso da manhã',
               c.texto('hora_manha'),
               () => horaCfg('hora_manha'),
@@ -262,7 +262,7 @@ class DefinicoesScreen extends StatelessWidget {
             sw('notif_limites', 'Alertas de limite'),
             sw('notif_fixas', 'Despesas fixas por pagar'),
             tile(
-              PhosphorIconsBold.bellRinging,
+              PhosphorIconsRegular.bellRinging,
               'Avisar quantos dias antes',
               plural(c.inteiro('fixas_dias_antes'), 'dia', 'dias'),
               () => valor('fixas_dias_antes', 'Dias antes do vencimento'),
@@ -306,13 +306,13 @@ class DefinicoesScreen extends StatelessWidget {
           ]),
           grupo('Backup e dados', [
             tile(
-              PhosphorIconsBold.shieldCheck,
+              PhosphorIconsRegular.shieldCheck,
               'Os teus dados',
               'Verificar tabelas, reparar e cópias automáticas',
               () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DadosScreen())),
             ),
             tile(
-              PhosphorIconsBold.uploadSimple,
+              PhosphorIconsRegular.uploadSimple,
               'Exportar backup (.json)',
               c.texto('ultimo_backup').isEmpty
                   ? 'Nunca feito'
@@ -320,19 +320,19 @@ class DefinicoesScreen extends StatelessWidget {
               () => Backup.exportarJson(context, s),
             ),
             tile(
-              PhosphorIconsBold.downloadSimple,
+              PhosphorIconsRegular.downloadSimple,
               'Importar backup',
               'Substitui os dados atuais',
               () => Backup.importarJson(context, s),
             ),
             tile(
-              PhosphorIconsBold.fileCsv,
+              PhosphorIconsRegular.fileCsv,
               'Exportar mês (.csv)',
               'Abre no Excel',
               () => Backup.exportarCsvMes(context, s),
             ),
             ListTile(
-              leading: const Icon(PhosphorIconsBold.trash, color: Colors.red),
+              leading: const Icon(PhosphorIconsRegular.trash, color: Colors.red),
               title: const Text('Apagar todos os dados', style: TextStyle(color: Colors.red)),
               onTap: () async {
                 final ok1 = await confirmar(
@@ -360,7 +360,7 @@ class DefinicoesScreen extends StatelessWidget {
             ),
             if (kDebugMode)
               tile(
-                PhosphorIconsBold.flask,
+                PhosphorIconsRegular.flask,
                 'Carregar dados de teste',
                 'Só em modo debug',
                 () async {

@@ -14,7 +14,16 @@ import 'package:saldo_mais/database/repo.dart';
 import 'package:saldo_mais/screens/conquistas_screen.dart';
 import 'package:saldo_mais/screens/home_shell.dart';
 import 'package:saldo_mais/screens/internet_screen.dart';
-import 'package:saldo_mais/screens/onboarding_screen.dart';
+import 'package:saldo_mais/screens/acoes_screen.dart';
+import 'package:saldo_mais/screens/definicoes_screen.dart';
+import 'package:saldo_mais/screens/entradas_screen.dart';
+import 'package:saldo_mais/screens/gasto_form_screen.dart';
+import 'package:saldo_mais/screens/historico_screen.dart';
+import 'package:saldo_mais/screens/dados_screen.dart';
+import 'package:saldo_mais/screens/metas_screen.dart';
+import 'package:saldo_mais/screens/pagamentos_screen.dart';
+import 'package:saldo_mais/screens/questionario_screen.dart';
+import 'package:saldo_mais/screens/reserva_screen.dart';
 import 'package:saldo_mais/screens/pausa_screen.dart';
 import 'package:saldo_mais/services/app_state.dart';
 import 'package:saldo_mais/services/dados_teste.dart';
@@ -41,6 +50,11 @@ Future<void> _carregarFontes() async {
   ]);
   await fonte('MaterialIcons', ['$roboto/MaterialIcons-Regular.otf']);
   await fonte('PhosphorBold', ['assets/fonts/Phosphor-Bold.ttf']);
+  await fonte('PhosphorRegular', ['assets/fonts/Phosphor-Regular.ttf']);
+  await fonte('Inter', [
+    for (final p in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold'])
+      'assets/fonts/Inter-$p.otf',
+  ]);
   await fonte('PhosphorFill', ['assets/fonts/Phosphor-Fill.ttf']);
   // No telemóvel os emojis vêm do sistema; aqui carregamos a Noto Color Emoji.
   await fonte('NotoColorEmoji', ['/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf']);
@@ -104,68 +118,75 @@ void main() {
       s.consumirConquistas();
     });
 
-    // Ecrã Hoje.
+    // Início.
     await tester.pumpWidget(_app(s, const HomeShell(ouvirWidget: false)));
     await _esperar(tester);
-    await _capturar(tester, '1_hoje');
-    expect(find.text('Podes gastar hoje'), findsOneWidget);
+    await _capturar(tester, '01_inicio');
+    expect(find.text('Saldo disponível'), findsOneWidget);
+    expect(find.text('Próximos pagamentos'), findsOneWidget);
 
-    // Hoje (parte de baixo).
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -700));
+    // Início (parte de baixo).
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -760));
     await tester.pump();
-    await _capturar(tester, '2_hoje_baixo');
+    await _capturar(tester, '02_inicio_baixo');
 
-    // Orçamento › Categorias.
-    await tester.tap(find.text('Orçamento').last);
+    // Carteira.
+    await tester.tap(find.byTooltip('Carteira'));
     await _esperar(tester);
-    await _capturar(tester, '3_orcamento');
+    await _capturar(tester, '03_carteira');
 
-    // Orçamento › Metas.
-    await tester.tap(find.text('Metas'));
+    // Relatórios.
+    await tester.tap(find.byTooltip('Relatórios'));
     await _esperar(tester);
-    await _capturar(tester, '4_metas');
+    await _capturar(tester, '04_relatorios');
 
-    // Orçamento › Reserva.
-    await tester.tap(find.text('Reserva'));
+    // Perfil.
+    await tester.tap(find.byTooltip('Perfil'));
     await _esperar(tester);
-    await _capturar(tester, '5_reserva');
+    await _capturar(tester, '05_perfil');
 
-    // Resumo.
-    await tester.tap(find.text('Resumo').last);
+    // Menu do "+".
+    await tester.tap(find.bySemanticsLabel('Registar'));
     await _esperar(tester);
-    await _capturar(tester, '6_resumo');
+    await _capturar(tester, '06_menu_registar');
 
-    // Mais.
-    await tester.tap(find.text('Mais').last);
-    await _esperar(tester);
-    await _capturar(tester, '7_mais');
-
-    // Internet.
-    await tester.pumpWidget(_app(s, const InternetScreen()));
-    await _esperar(tester);
-    await _capturar(tester, '8_internet');
+    // Ecrãs secundários.
+    for (final (nome, ecra) in [
+      ('07_pagamentos', const PagamentosScreen() as Widget),
+      ('08_metas', const MetasScreen()),
+      ('09_reserva', const ReservaScreen()),
+      ('10_acoes', const AcoesScreen()),
+      ('11_internet', const InternetScreen()),
+      ('12_conquistas', const ConquistasScreen()),
+      ('13_dados', const DadosScreen()),
+      ('17_salario', const SalarioScreen()),
+      ('18_extra', const ExtraScreen()),
+      ('19_gasto', const GastoFormScreen()),
+      ('20_historico', const HistoricoScreen()),
+      ('21_definicoes', const DefinicoesScreen()),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(_app(s, ecra));
+      await _esperar(tester);
+      await _capturar(tester, nome);
+    }
 
     // Modo Pausa.
     await tester.pumpWidget(_app(s, const PausaScreen(valor: 25)));
     await tester.pump(const Duration(seconds: 3));
-    await _capturar(tester, '9_pausa');
-
-    // Conquistas.
-    await tester.pumpWidget(_app(s, const ConquistasScreen()));
-    await _esperar(tester);
-    await _capturar(tester, '10_conquistas');
+    await _capturar(tester, '14_pausa');
 
     // Modo escuro (árvore nova, para não animar a troca de tema).
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(_app(s, const HomeShell(ouvirWidget: false), escuro: true));
     await _esperar(tester);
-    await _capturar(tester, '11_hoje_escuro');
+    await _capturar(tester, '15_inicio_escuro');
 
-    // Configuração inicial.
+    // Questionário (refazer).
     await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(_app(s, OnboardingScreen(aoTerminar: () {})));
-    await tester.pump();
-    await _capturar(tester, '12_onboarding');
+    await tester.pumpWidget(_app(s, QuestionarioScreen(aoTerminar: () {})));
+    await _esperar(tester);
+    await _capturar(tester, '16_questionario');
 
     // Limpa os temporizadores pendentes (contagem do Modo Pausa, etc.).
     await tester.pumpWidget(const SizedBox());

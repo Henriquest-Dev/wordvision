@@ -21,7 +21,7 @@ void main() {
     final r = await verificarEReparar(db);
     expect(r.tudoOk, isTrue, reason: r.verificacoes.where((v) => !v.ok).map((v) => v.nome).join());
     expect(r.contagens.keys.toSet(), esquema.keys.toSet());
-    expect(r.contagens['categoria'], 8);
+    expect(r.contagens['categoria'], 9);
     expect(r.contagens['botao_rapido'], 6);
     // Emojis preenchidos desde o início.
     final cats = await Repo(db).categorias();
@@ -153,10 +153,7 @@ void main() {
       for (final e in dados.entries)
         e.key: [
           for (final l in e.value)
-            {
-              ...Map.of(l)..remove('emoji'),
-              if (e.key == 'gasto') 'coluna_do_futuro': 'x',
-            },
+            {...Map.of(l)..remove('emoji'), if (e.key == 'gasto') 'coluna_do_futuro': 'x'},
         ],
     };
     await repo.importarTudo(antigo);

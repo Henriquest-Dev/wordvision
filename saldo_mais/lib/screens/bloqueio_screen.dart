@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/phosphor.dart';
 
 import '../theme/app_theme.dart';
+import '../widgets/comuns.dart';
 
 /// O PIN nunca é guardado em texto: guarda-se apenas o hash.
 String hashPin(String pin) => sha256.convert(utf8.encode('saldo+$pin')).toString();
@@ -76,7 +77,6 @@ class _BloqueioScreenState extends State<BloqueioScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Cores.roxoProfundo,
       body: SafeArea(
         child: Column(
           children: [
@@ -85,10 +85,7 @@ class _BloqueioScreenState extends State<BloqueioScreen> {
             const SizedBox(height: 16),
             Text(
               erro ? 'PIN errado, tenta outra vez' : 'Introduz o teu PIN',
-              style: TextStyle(
-                color: erro ? const Color(0xFFFF8A80) : Colors.white70,
-                fontSize: 16,
-              ),
+              style: TextStyle(color: erro ? Cores.vermelho : Cores.muted, fontSize: 16),
             ),
             const SizedBox(height: 22),
             Row(
@@ -101,7 +98,7 @@ class _BloqueioScreenState extends State<BloqueioScreen> {
                     margin: const EdgeInsets.symmetric(horizontal: 10),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: i < pin.length ? Colors.white : Colors.white24,
+                      color: i < pin.length ? Cores.roxo : Cores.cinzaMedio,
                     ),
                   ),
               ],
@@ -132,23 +129,20 @@ class _BloqueioScreenState extends State<BloqueioScreen> {
     VoidCallback? acao;
     if (t == 'bio') {
       if (widget.biometria) {
-        filho = const Icon(PhosphorIconsBold.fingerprint, color: Colors.white, size: 30);
+        filho = const Icon(PhosphorIconsRegular.fingerprint, size: 30);
         acao = _bio;
       }
     } else if (t == '<') {
-      filho = const Icon(PhosphorIconsBold.backspace, color: Colors.white);
+      filho = const Icon(PhosphorIconsRegular.backspace);
       acao = () => setState(() => pin = pin.isEmpty ? '' : pin.substring(0, pin.length - 1));
     } else {
-      filho = Text(
-        t,
-        style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w600),
-      );
+      filho = Text(t, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600));
       acao = () => _tecla(t);
     }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Material(
-        color: filho == null ? Colors.transparent : Colors.white10,
+        color: filho == null ? Colors.transparent : corCinza(context),
         shape: const CircleBorder(),
         child: InkWell(
           customBorder: const CircleBorder(),
@@ -182,11 +176,7 @@ class LogoSaldo extends StatelessWidget {
           height: tamanho,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(tamanho * 0.3),
-            gradient: const LinearGradient(
-              colors: [Cores.roxo, Color(0xFF9B7BFF)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            color: Cores.roxo,
           ),
           alignment: Alignment.center,
           child: Text.rich(
@@ -197,15 +187,15 @@ class LogoSaldo extends StatelessWidget {
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: tamanho * 0.5,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 TextSpan(
                   text: '+',
                   style: TextStyle(
-                    color: const Color(0xFFFFD54F),
+                    color: const Color(0xFFD9CCFF),
                     fontSize: tamanho * 0.42,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
@@ -219,17 +209,17 @@ class LogoSaldo extends StatelessWidget {
               TextSpan(
                 text: 'Saldo',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.onSurface,
                   fontSize: tamanho * 0.36,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               TextSpan(
                 text: '+',
                 style: TextStyle(
-                  color: const Color(0xFFFFD54F),
+                  color: Cores.roxo,
                   fontSize: tamanho * 0.36,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],

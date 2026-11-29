@@ -22,7 +22,7 @@ class Notificacoes {
   static int _idAlerta = 100;
 
   // Ids fixos dos lembretes agendados.
-  static const _idNoite = 1;
+  static const _idNoite = 1; // 1..8 (um por dia, para saltar os dias confirmados)
   static const _idManha = 10; // 10..16
   static const _idFixas = 20; // 20..39
   static const _idSalario = 40;
@@ -145,7 +145,7 @@ class Notificacoes {
   static Future<void> _reagendar(AppState s) async {
     final c = s.config;
     for (final id in [
-      _idNoite,
+      for (var i = 0; i < 8; i++) _idNoite + i,
       for (var i = 0; i < 7; i++) _idManha + i,
       for (var i = 0; i < 20; i++) _idFixas + i,
       _idSalario,
@@ -158,17 +158,23 @@ class Notificacoes {
     final agora = tz.TZDateTime.now(tz.local);
     final hoje = soData(s.agora);
 
-    // 1. Lembrete diário à noite.
+    // 1. Todas as noites: "Confirmaste os gastos de hoje?" (salta os dias já confirmados).
     if (c.bool_('notif_noite')) {
-      var q = _em(hoje, c.horaDe('hora_noite'));
-      if (q.isBefore(agora)) q = q.add(const Duration(days: 1));
-      await _agendar(
-        _idNoite,
-        q,
-        'Saldo+',
-        'Registaste os gastos de hoje?',
-        repetir: DateTimeComponents.time,
-      );
+      final confirmados = s.marcados[TipoDia.confirmado] ?? const <String>{};
+      for (var i = 0; i < 8; i++) {
+        final d = DateTime(hoje.year, hoje.month, hoje.day + i);
+        if (confirmados.contains(chaveData(d))) continue;
+        final q = _em(d, c.horaDe('hora_noite'));
+        if (q.isBefore(agora)) continue;
+        await _agendar(
+          _idNoite + i,
+          q,
+          'Confirmaste os gastos de hoje?',
+          i == 0 && s.gastosHoje.isNotEmpty
+              ? 'Registaste ${s.gastosHoje.length} gasto(s) hoje. Falta alguma coisa?'
+              : 'Abre o Saldo+ e confirma o teu dia em 10 segundos.',
+        );
+      }
     }
 
     // 2. Aviso de manhã nos próximos dias de aulas, com o valor estimado.
@@ -180,11 +186,16 @@ class Notificacoes {
         final q = _em(d, c.horaDe('hora_manha'));
         if (q.isBefore(agora)) continue;
         final valor = i == 0 ? s.dia.limite : estimarLimite(s.entradaCalc, d);
+        // Pagamentos prioritários previstos para esse dia.
+        final pagar = s.pagamentosPendentes
+            .where((f) => f.prioritario && chaveData(s.dataPagamento(f)) == chaveData(d))
+            .toList();
         await _agendar(
           _idManha + n,
           q,
-          'Bom dia!',
-          'Hoje podes gastar ${mt(valor, forcar: true)}.',
+          'Bom dia',
+          'Hoje podes gastar ${mt(valor, forcar: true)}.'
+              '${pagar.isEmpty ? '' : ' A pagar hoje: ${pagar.map((f) => f.nome).join(', ')}.'}',
         );
         n++;
       }

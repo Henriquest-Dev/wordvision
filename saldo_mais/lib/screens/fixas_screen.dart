@@ -33,7 +33,7 @@ class FixasScreen extends StatelessWidget {
                 cor: Cores.lilas,
                 child: Row(
                   children: [
-                    const IconeCirculo(PhosphorIconsBold.receipt, Cores.roxo, solido: true),
+                    const IconeCirculo(PhosphorIconsRegular.receipt, Cores.roxo, solido: true),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
@@ -64,7 +64,7 @@ class FixasScreen extends StatelessWidget {
                     ? Column(
                         children: [
                           const EstadoVazio(
-                            '🗓️',
+                            PhosphorIconsRegular.calendarBlank,
                             'As despesas fixas são separadas quando registas o salário.',
                           ),
                           TextButton(onPressed: s.gerarFixas, child: const Text('Separar agora')),
@@ -80,7 +80,7 @@ class FixasScreen extends StatelessWidget {
                                 if (context.mounted) {
                                   snack(
                                     context,
-                                    f.paga ? '${f.nome}: por pagar' : '${f.nome}: pago ✓',
+                                    f.paga ? '${f.nome}: por pagar' : '${f.nome}: pago',
                                   );
                                 }
                               },
@@ -109,17 +109,20 @@ class FixasScreen extends StatelessWidget {
               Cartao(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 child: config.isEmpty
-                    ? const EstadoVazio('📝', 'Sem despesas fixas configuradas.')
+                    ? const EstadoVazio(
+                        PhosphorIconsRegular.listPlus,
+                        'Sem despesas fixas configuradas.',
+                      )
                     : Column(
                         children: [
                           for (final d in config)
                             ListTile(
-                              leading: const Icon(PhosphorIconsBold.repeat),
+                              leading: const Icon(PhosphorIconsRegular.repeat),
                               title: Text(d.nome),
                               subtitle: Text(
                                 '${mt(d.valor)} · ${d.diaVencimento == 0 ? 'no dia do salário' : 'vence dia ${d.diaVencimento}'}',
                               ),
-                              trailing: const Icon(PhosphorIconsBold.pencilSimple, size: 20),
+                              trailing: const Icon(PhosphorIconsRegular.pencilSimple, size: 20),
                               onTap: () => editarFixa(context, s, d),
                             ),
                         ],

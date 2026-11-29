@@ -170,7 +170,7 @@ class _GastoFormScreenState extends State<GastoFormScreen> {
       appBar: AppBar(
         title: Text(editar ? 'Editar gasto' : 'Novo gasto'),
         actions: [
-          if (editar) IconButton(onPressed: _apagar, icon: const Icon(PhosphorIconsBold.trash)),
+          if (editar) IconButton(onPressed: _apagar, icon: const Icon(PhosphorIconsRegular.trash)),
         ],
       ),
       body: SafeArea(
@@ -220,10 +220,10 @@ class _GastoFormScreenState extends State<GastoFormScreen> {
               onTap: _escolherData,
               child: ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(PhosphorIconsBold.calendarBlank),
+                leading: const Icon(PhosphorIconsRegular.calendarBlank),
                 title: const Text('Data e hora'),
                 subtitle: Text('${dataNumerica(dataHora)} às ${hora(dataHora)}'),
-                trailing: const Icon(PhosphorIconsBold.pencilSimple, size: 20),
+                trailing: const Icon(PhosphorIconsRegular.pencilSimple, size: 20),
               ),
             ),
             if (!editar) ...[

@@ -22,6 +22,7 @@ class Sistema {
   static const transporte = 'transporte';
   static const comida = 'comida';
   static const internet = 'internet';
+  static const emergencia = 'emergencia';
 }
 
 class Mes {
@@ -55,6 +56,9 @@ class TipoEntrada {
   static const salario = 'salario';
   static const extra = 'extra';
   static const reservaRetirada = 'reserva_retirada';
+
+  /// Correção manual do saldo ("tenho agora X"); pode ser negativa.
+  static const ajuste = 'ajuste';
 }
 
 class Entrada {
@@ -369,6 +373,9 @@ class DespesaFixa {
   final int categoriaId;
   final bool ativa;
 
+  /// Prioritário (true) ou "pode esperar" (false).
+  final bool prioritario;
+
   DespesaFixa({
     this.id,
     required this.nome,
@@ -376,6 +383,7 @@ class DespesaFixa {
     this.diaVencimento = 0,
     required this.categoriaId,
     this.ativa = true,
+    this.prioritario = true,
   });
 
   factory DespesaFixa.fromMap(Map<String, Object?> m) => DespesaFixa(
@@ -385,6 +393,7 @@ class DespesaFixa {
     diaVencimento: (m['dia_vencimento'] as int?) ?? 0,
     categoriaId: m['categoria_id'] as int,
     ativa: (m['ativa'] as int) == 1,
+    prioritario: ((m['prioridade'] as int?) ?? 1) == 1,
   );
 
   Map<String, Object?> toMap() => {
@@ -394,10 +403,12 @@ class DespesaFixa {
     'dia_vencimento': diaVencimento,
     'categoria_id': categoriaId,
     'ativa': ativa ? 1 : 0,
+    'prioridade': prioritario ? 1 : 0,
   };
 }
 
-/// Despesa fixa dentro de um mês concreto, com estado pago/por pagar.
+/// Pagamento previsto num mês: uma despesa fixa (recorrente) ou um pagamento
+/// pontual que o utilizador planeou. Tem estado pago/por pagar e prioridade.
 class FixaMes {
   final int id;
   final int mesId;
@@ -408,6 +419,12 @@ class FixaMes {
   final int? gastoId;
   final int categoriaId;
   final int diaVencimento;
+  final bool prioritario;
+
+  /// Data prevista (pagamentos pontuais); nas fixas usa-se o dia de vencimento.
+  final DateTime? dataPrevista;
+
+  bool get recorrente => despesaFixaId != null;
 
   FixaMes({
     required this.id,
@@ -419,6 +436,8 @@ class FixaMes {
     this.gastoId,
     required this.categoriaId,
     required this.diaVencimento,
+    this.prioritario = true,
+    this.dataPrevista,
   });
 
   factory FixaMes.fromMap(Map<String, Object?> m) => FixaMes(
@@ -431,10 +450,96 @@ class FixaMes {
     gastoId: m['gasto_id'] as int?,
     categoriaId: m['categoria_id'] as int,
     diaVencimento: (m['dia_vencimento'] as int?) ?? 0,
+    prioritario: ((m['prioridade'] as int?) ?? 1) == 1,
+    dataPrevista: m['data_prevista'] == null ? null : DateTime.parse(m['data_prevista'] as String),
   );
 }
 
+/// Ação feita pelo utilizador (para poder ser desfeita).
+class Acao {
+  final String id;
+  final String tipo;
+  final String descricao;
+  final int valor;
+  final DateTime data;
+  final bool desfeita;
+
+  Acao({
+    required this.id,
+    required this.tipo,
+    required this.descricao,
+    required this.valor,
+    required this.data,
+    required this.desfeita,
+  });
+
+  factory Acao.fromMap(Map<String, Object?> m) => Acao(
+    id: m['id'] as String,
+    tipo: m['tipo'] as String,
+    descricao: m['descricao'] as String,
+    valor: (m['valor'] as int?) ?? 0,
+    data: DateTime.parse(m['data'] as String),
+    desfeita: (m['desfeita'] as int) == 1,
+  );
+}
+
+/// Tipos de ação (para ícones e textos).
+class TipoAcao {
+  static const gasto = 'gasto';
+  static const salario = 'salario';
+  static const extra = 'extra';
+  static const ajuste = 'ajuste';
+  static const separar = 'separar';
+  static const pagamento = 'pagamento';
+  static const meta = 'meta';
+  static const reserva = 'reserva';
+  static const emergencia = 'emergencia';
+}
+
+/// Emergência declarada.
+class Emergencia {
+  final int id;
+  final DateTime data;
+  final String tipo;
+  final String descricao;
+  final int valor;
+
+  /// Quanto saiu da reserva (o resto saiu do saldo do mês).
+  final int daReserva;
+
+  Emergencia({
+    required this.id,
+    required this.data,
+    required this.tipo,
+    required this.descricao,
+    required this.valor,
+    required this.daReserva,
+  });
+
+  factory Emergencia.fromMap(Map<String, Object?> m) => Emergencia(
+    id: m['id'] as int,
+    data: DateTime.parse(m['data'] as String),
+    tipo: m['tipo'] as String,
+    descricao: (m['descricao'] as String?) ?? '',
+    valor: m['valor'] as int,
+    daReserva: (m['da_reserva'] as int?) ?? 0,
+  );
+}
+
+/// Tipos de emergência.
+const tiposEmergencia = {
+  'saude': 'Saúde',
+  'familia': 'Família',
+  'casa': 'Casa',
+  'transporte': 'Transporte',
+  'estudos': 'Estudos/Trabalho',
+  'telefone': 'Telefone',
+  'outro': 'Outro',
+};
+
 class TipoDia {
+  /// O utilizador confirmou os gastos do dia.
+  static const confirmado = 'confirmado';
   static const semComidaFora = 'sem_comida_fora';
   static const semAulas = 'sem_aulas';
   static const semGastos = 'sem_gastos';

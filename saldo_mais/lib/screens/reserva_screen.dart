@@ -1,15 +1,25 @@
-// Reserva de emergência (4.9): saldo, meta opcional e histórico.
+// Reserva de emergência: saldo, meta, declarar emergências e histórico.
 import 'package:material_ui/material_ui.dart';
-
-import '../theme/phosphor.dart';
-
 import 'package:provider/provider.dart';
 
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../theme/app_theme.dart';
+import '../theme/phosphor.dart';
 import '../utils/formato.dart';
+import '../widgets/acoes_rapidas.dart';
+import '../widgets/animacoes.dart';
 import '../widgets/comuns.dart';
+
+class ReservaScreen extends StatelessWidget {
+  const ReservaScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Reserva de emergência')),
+    body: const ReservaView(),
+  );
+}
 
 class ReservaView extends StatelessWidget {
   const ReservaView({super.key});
@@ -17,155 +27,152 @@ class ReservaView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    final cs = Theme.of(context).colorScheme;
     final metaReserva = s.config.inteiro('reserva_meta');
     final frac = metaReserva > 0 ? s.saldoReserva / metaReserva : 0.0;
-    return FutureBuilder<List<Movimento>>(
-      future: s.repo.movimentosReserva(),
+    return FutureBuilder<(List<Movimento>, List<Emergencia>)>(
+      future: (() async => (await s.repo.movimentosReserva(), await s.repo.emergencias()))(),
       builder: (context, snap) {
-        final movs = snap.data ?? const <Movimento>[];
+        final movs = snap.data?.$1 ?? const <Movimento>[];
+        final emergencias = snap.data?.$2 ?? const <Emergencia>[];
+        var i = 0;
         return ListView(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 120),
+          padding: const EdgeInsets.fromLTRB(kGutter, 4, kGutter, 40),
           children: [
-            Cartao(
-              gradiente: const LinearGradient(
-                colors: [Cores.roxoProfundo, Cores.roxo],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(PhosphorIconsBold.shieldCheck, color: Colors.white70),
-                      const SizedBox(width: 8),
-                      const Text('A tua reserva', style: TextStyle(color: Colors.white70)),
-                      const Spacer(),
-                      IconButton(
-                        tooltip: 'Meta da reserva',
-                        icon: const Icon(PhosphorIconsBold.flag, color: Colors.white),
-                        onPressed: () async {
-                          final v = await pedirValor(
-                            context,
-                            titulo: 'Meta da reserva',
-                            inicial: metaReserva,
-                            ajuda: 'Quanto queres ter guardado para emergências?',
-                          );
-                          if (v != null) await s.gravarConfig({'reserva_meta': '$v'});
-                        },
+            Surgir(
+              indice: i++,
+              child: Cartao(
+                gradiente: eEscuro(context) ? null : Cores.gradienteSaldo,
+                raio: 26,
+                padding: const EdgeInsets.all(22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text('Na reserva', style: TextStyle(color: cs.onSurfaceVariant)),
+                        ),
+                        GestureDetector(
+                          onTap: () async {
+                            final v = await pedirValor(
+                              context,
+                              titulo: 'Meta da reserva',
+                              inicial: metaReserva,
+                              ajuda: 'Quanto queres ter guardado para emergências?',
+                            );
+                            if (v != null) await s.gravarConfig({'reserva_meta': '$v'});
+                          },
+                          child: Text(
+                            'Meta: ${mt(metaReserva)}',
+                            style: TextStyle(color: cs.primary, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    NumeroAnimado(
+                      s.saldoReserva,
+                      estilo: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700),
+                    ),
+                    if (metaReserva > 0) ...[
+                      const SizedBox(height: 14),
+                      BarraProgresso(
+                        frac,
+                        Cores.roxo,
+                        altura: 6,
+                        fundo: Colors.white.withValues(alpha: 0.7),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        frac >= 1
+                            ? 'Meta da reserva atingida.'
+                            : 'Faltam ${mt(metaReserva - s.saldoReserva)} para a meta.',
+                        style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
                       ),
                     ],
-                  ),
-                  Text(
-                    mt(s.saldoReserva),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 36,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  if (metaReserva > 0) ...[
-                    const SizedBox(height: 10),
-                    BarraProgresso(frac, Colors.white, fundo: Colors.white24),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${(frac * 100).clamp(0, 100).round()}% da meta de ${mt(metaReserva)}',
-                      style: const TextStyle(color: Colors.white),
-                    ),
                   ],
-                ],
+                ),
               ),
             ),
             const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                    onPressed: () async {
-                      final v = await pedirValor(
-                        context,
-                        titulo: 'Guardar na reserva',
-                        ajuda: 'Saldo livre do mês: ${mt(s.livre, forcar: true)}',
-                      );
-                      if (v != null) await s.depositarReserva(v, 'Depósito');
-                    },
-                    icon: const Icon(PhosphorIconsBold.plus),
-                    label: const Text('Guardar'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                    onPressed: s.saldoReserva <= 0 ? null : () => _retirar(context, s),
-                    icon: const Icon(PhosphorIconsBold.minus),
-                    label: const Text('Retirar'),
-                  ),
-                ),
-              ],
-            ),
-            const SecaoTitulo('Histórico'),
-            Cartao(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              child: movs.isEmpty
-                  ? const EstadoVazio(
-                      '🐷',
-                      'A reserva enche-se no dia do salário, com o passo "Separar para mim".',
-                    )
-                  : Column(
-                      children: [
-                        for (final m in movs)
-                          LinhaMovimento(
-                            icon: m.valor >= 0
-                                ? PhosphorIconsBold.arrowDownLeft
-                                : PhosphorIconsBold.arrowUpRight,
-                            cor: m.valor >= 0 ? Cores.verde : Cores.vermelho,
-                            titulo: m.motivo.isEmpty
-                                ? (m.valor >= 0 ? 'Depósito' : 'Retirada')
-                                : m.motivo,
-                            subtitulo: dataNumerica(m.data),
-                            valor: m.valor.abs(),
-                            entrada: m.valor >= 0,
-                          ),
-                      ],
+            Surgir(
+              indice: i++,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () async {
+                        final v = await pedirValor(
+                          context,
+                          titulo: 'Guardar na reserva',
+                          ajuda: 'Saldo livre: ${mt(s.livre, forcar: true)}',
+                        );
+                        if (v == null) return;
+                        await s.depositarReserva(v, 'Depósito');
+                        if (context.mounted) {
+                          avisoComDesfazer(
+                            context,
+                            s,
+                            'Guardado ${mt(v, forcar: true)} na reserva',
+                          );
+                        }
+                      },
+                      icon: const Icon(PhosphorIconsRegular.plus),
+                      label: const Text('Guardar'),
                     ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => abrirEmergencia(context),
+                      icon: const Icon(PhosphorIconsRegular.firstAidKit),
+                      label: const Text('Emergência'),
+                    ),
+                  ),
+                ],
+              ),
             ),
+            const SecaoTitulo('Emergências'),
+            if (emergencias.isEmpty)
+              const Cartao(
+                child: EstadoVazio(
+                  PhosphorIconsRegular.shieldCheck,
+                  'Sem emergências registadas. Quando acontecer alguma, declara-a aqui para ficar no relatório.',
+                ),
+              ),
+            for (final e in emergencias)
+              LinhaMovimento(
+                icon: PhosphorIconsRegular.firstAidKit,
+                titulo: tiposEmergencia[e.tipo] ?? 'Emergência',
+                subtitulo: [
+                  dataCurta(e.data),
+                  if (e.descricao.isNotEmpty) e.descricao,
+                  if (e.daReserva > 0) '${mt(e.daReserva)} da reserva',
+                ].join(' · '),
+                valor: e.valor,
+              ),
+            const SecaoTitulo('Movimentos da reserva'),
+            if (movs.isEmpty)
+              const Cartao(
+                child: EstadoVazio(
+                  PhosphorIconsRegular.piggyBank,
+                  'A reserva enche-se no dia do salário, no passo "Separar para mim".',
+                ),
+              ),
+            for (final m in movs)
+              LinhaMovimento(
+                icon: m.valor >= 0
+                    ? PhosphorIconsRegular.arrowDownLeft
+                    : PhosphorIconsRegular.arrowUpRight,
+                titulo: m.motivo.isEmpty ? (m.valor >= 0 ? 'Depósito' : 'Retirada') : m.motivo,
+                subtitulo: dataNumerica(m.data),
+                valor: m.valor.abs(),
+                entrada: m.valor >= 0,
+              ),
           ],
         );
       },
     );
-  }
-
-  Future<void> _retirar(BuildContext context, AppState s) async {
-    final v = await pedirValor(
-      context,
-      titulo: 'Retirar da reserva',
-      ajuda: 'Disponível: ${mt(s.saldoReserva, forcar: true)}',
-    );
-    if (v == null || !context.mounted) return;
-    if (v > s.saldoReserva) {
-      snack(context, 'A reserva só tem ${mt(s.saldoReserva, forcar: true)}.');
-      return;
-    }
-    final motivo = await pedirTexto(context, titulo: 'Motivo (obrigatório)');
-    if (motivo == null || !context.mounted) return;
-    // Confirmação dupla.
-    final ok1 = await confirmar(
-      context,
-      titulo: 'Tens a certeza?',
-      texto: 'Isto é a tua reserva.',
-      sim: 'Sim, continuar',
-      perigo: true,
-    );
-    if (!ok1 || !context.mounted) return;
-    final ok2 = await confirmar(
-      context,
-      titulo: 'Última confirmação',
-      texto: 'Retirar ${mt(v, forcar: true)} da reserva para: $motivo?',
-      sim: 'Retirar',
-      perigo: true,
-    );
-    if (ok2) await s.retirarReserva(v, motivo);
   }
 }

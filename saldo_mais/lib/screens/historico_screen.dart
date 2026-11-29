@@ -91,7 +91,7 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
             tooltip: 'Filtros',
             icon: Badge(
               isLabelVisible: categoriaId != null || motivo != null || min != null || max != null,
-              child: const Icon(PhosphorIconsBold.funnelSimple),
+              child: const Icon(PhosphorIconsRegular.funnelSimple),
             ),
             onPressed: () => _filtros(context, s),
           ),
@@ -112,7 +112,7 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
             children: [
               TextField(
                 decoration: const InputDecoration(
-                  prefixIcon: Icon(PhosphorIconsBold.magnifyingGlass),
+                  prefixIcon: Icon(PhosphorIconsRegular.magnifyingGlass),
                   hintText: 'Pesquisar descrição',
                 ),
                 onChanged: (v) => setState(() => pesquisa = v.trim().toLowerCase()),
@@ -130,7 +130,7 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
                           selected: mesId == m.id,
                           onSelected: (_) => setState(() => mesId = m.id),
                           label: Text(
-                            '${nomeMesCurto(m.mes)} ${m.ano}${m.fechado ? '' : ' (atual)'}',
+                            '${nomeMesCurto(m.inicio.add(const Duration(days: 15)).month)} ${m.inicio.add(const Duration(days: 15)).year}${m.fechado ? '' : ' (atual)'}',
                           ),
                         ),
                       ),
@@ -155,7 +155,10 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
                   child: Center(child: CircularProgressIndicator()),
                 ),
               if (snap.data != null && itens.isEmpty)
-                const EstadoVazio('🔍', 'Nada encontrado com estes filtros.'),
+                const EstadoVazio(
+                  PhosphorIconsRegular.magnifyingGlassMinus,
+                  'Nada encontrado com estes filtros.',
+                ),
               for (final e in grupos.entries) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
@@ -189,7 +192,7 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
                           )
                         else
                           LinhaMovimento(
-                            icon: PhosphorIconsBold.arrowDownLeft,
+                            icon: PhosphorIconsRegular.arrowDownLeft,
                             cor: Cores.verde,
                             titulo: i.entrada!.descricao.isEmpty ? 'Entrada' : i.entrada!.descricao,
                             subtitulo: 'Entrada · ${hora(i.entrada!.data)}',

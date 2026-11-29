@@ -7,7 +7,7 @@ import 'package:provider/provider.dart';
 import 'database/repo.dart';
 import 'screens/bloqueio_screen.dart';
 import 'screens/home_shell.dart';
-import 'screens/onboarding_screen.dart';
+import 'screens/questionario_screen.dart';
 import 'services/app_state.dart';
 import 'services/integridade.dart';
 import 'services/notificacoes.dart';
@@ -110,7 +110,7 @@ class _PortaoState extends State<_Portao> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     if (!s.config.onboardingFeito) {
-      return OnboardingScreen(aoTerminar: () => setState(() => bloqueado = false));
+      return QuestionarioScreen(aoTerminar: () => setState(() => bloqueado = false));
     }
     if (bloqueado && s.config.temPin) {
       return BloqueioScreen(

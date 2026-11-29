@@ -49,6 +49,7 @@ dependencies:
   file_picker: ^13.4.1
   home_widget: ^0.10.0
   crypto: ^3.0.8
+  pdf: ^3.13.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -72,8 +73,29 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # Ícones Phosphor (só as fontes Bold e Fill).
+  # Fonte TTF usada nos relatórios em PDF (DejaVu, licença livre).
+  assets:
+    - assets/fonts/DejaVuSans.ttf
+    - assets/fonts/DejaVuSans-Bold.ttf
+
   fonts:
+    # Inter (licença SIL OFL — assets/fonts/INTER_LICENSE.txt)
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.otf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.otf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.otf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.otf
+          weight: 700
+        - asset: assets/fonts/Inter-ExtraBold.otf
+          weight: 800
+    # Ícones Phosphor (licença MIT — assets/fonts/PHOSPHOR_LICENSE.txt)
+    - family: PhosphorRegular
+      fonts:
+        - asset: assets/fonts/Phosphor-Regular.ttf
     - family: PhosphorBold
       fonts:
         - asset: assets/fonts/Phosphor-Bold.ttf

@@ -10,20 +10,20 @@ Funciona **100% offline**: não há servidor, nem login, nem hospedagem. Os dado
 
 ## Funcionalidades
 
+Navegação: **Início · Carteira · + · Relatórios · Perfil** (barra branca com o botão roxo "+" encaixado, como no modelo de referência).
+
 | Ecrã | O que faz |
 |---|---|
-| **Hoje** | "Podes gastar hoje" (verde/amarelo/vermelho), saldo do mês, grelha de registo rápido (1 toque, vibração e *DESFAZER* de 5 s; pressão longa para mudar o valor), "Hoje não comi fora / não tive aulas / não gastei", internet hoje, pontuação da semana, últimos gastos (deslizar apaga, tocar edita) |
-| **+ (centro)** | Gasto manual, pacote de internet, salário, dinheiro extra, depósito numa meta |
-| **Orçamento** | Categorias com barras de limite e detalhe com gráfico · Metas (depositar/retirar, "guarda X por semana", celebração e "registar compra") · Reserva (retirada com confirmação dupla e motivo) |
-| **Resumo** | Recebido/gasto/poupado/sobra, gráfico circular por categoria, saldo ao longo do mês, top 3, dia da semana em que mais gastas, 6 meses por categoria, **Fechar mês** |
-| **Mais** | Histórico com filtros e pesquisa, internet, conquistas, fixas, entradas, botões, definições |
-| **Internet** | Pacotes hoje/semana/mês, trabalho vs lazer, gráfico de 30 dias, limites (folha com controlo deslizante), "em perspetiva", poupado com o Modo Pausa, comparação com o mês anterior, sequência e recorde, custo por GB |
-| **Modo Pausa** | No 2.º pacote do dia: motivo obrigatório, custo traduzido, contagem de 10 s antes de "Comprar mesmo assim" |
-| **Salário** | Regista → separa as fixas → passo **obrigatório** "Separar para mim" (ou "Hoje não consigo") → plano do mês |
-| **Widgets** | Pequeno (podes gastar + saldo) e médio (+ 4 botões que registam sem abrir o app; internet abre o app) |
-| **Segurança** | PIN de 4 dígitos (guardado como hash) e impressão digital; "esconder valores" |
-| **Backup** | Exportar/importar `.json` (guardar ou partilhar por WhatsApp/Drive), exportar mês em `.csv`, apagar tudo com confirmação dupla |
-| **Notificações** | Noite (hora configurável), manhã nos dias de aulas, alertas de limite (80% e 100% da internet), fixas, dia do salário, salário em atraso, pontuação de domingo, backup mensal; cada tipo liga/desliga |
+| **Questionário inicial** | 13 perguntas: dinheiro disponível agora, salário e dia, outras entradas, contas fixas (com prioridade), transporte, comida fora, internet, outros gastos por categoria, dívidas/pagamentos pendentes, reserva de emergência, metas e horas dos lembretes. No fim mostra o plano do mês. Pode ser refeito em Perfil. |
+| **Início** | Saldo disponível (atualizável à mão no "+"), livre após pagamentos, "Podes gastar hoje", próximos pagamentos (o prioritário em roxo), registo rápido, internet, pontos e transações recentes |
+| **Carteira** | Gráfico do mês por categoria, atalhos (atualizar saldo, pagamentos, metas, reserva, entradas) e categorias com limite |
+| **Pagamentos** | Pagamentos previstos e despesas fixas, **Prioritário** ou **Pode esperar**, com data; "Pagar" cria o gasto |
+| **Metas** | Plano de poupança: quanto guardar por mês para cada meta e para a reserva, e quanto sobra do salário |
+| **Reserva** | Saldo e meta da reserva; **declarar emergência** (tipo, valor, descrição) — sai primeiro da reserva e fica no relatório |
+| **Relatórios** | Por mês: recebido, gasto, guardado, sobra, onde gastaste, quando gastaste (dia a dia), emergências; exporta **PDF** e CSV |
+| **Desfazer** | Todas as ações mostram "Desfazer" e ficam em **Perfil › Últimas ações** para desfazer mais tarde |
+| **Lembretes** | Todas as noites: "Confirmaste os gastos de hoje?" (não aparece se já confirmaste); de manhã: quanto podes gastar e os pagamentos prioritários do dia |
+| Também | Internet e Modo Pausa, botões rápidos, pontuação e conquistas, widget no ecrã inicial, PIN/impressão digital, backup |
 
 ### Proteção dos dados
 
@@ -32,7 +32,7 @@ Os dados são teus e ficam **só no telemóvel**. Não há servidor nem nuvem.
 - **Gravação segura:** SQLite em modo WAL com `synchronous=FULL`. Cada ação de vários passos é gravada numa **transação atómica**, ou seja, fica gravada por inteiro ou não fica. Isso cobre o salário com fixas e reserva, o extra dividido, a compra de uma meta, a retirada da reserva e o fecho do mês.
 - **Verificação a cada arranque** (`lib/services/integridade.dart`):
   - confirma o ficheiro com `PRAGMA integrity_check`;
-  - confirma as 16 tabelas, as colunas e os índices contra o esquema declarado em `lib/database/db.dart`;
+  - confirma as 18 tabelas, as colunas e os índices contra o esquema declarado em `lib/database/db.dart`;
   - repõe definições, categorias base e conquistas em falta;
   - liga a "Outros" os registos sem categoria;
   - deixa um único mês aberto;
@@ -41,26 +41,16 @@ Os dados são teus e ficam **só no telemóvel**. Não há servidor nem nuvem.
   - remove valores inválidos.
 - **Cópias automáticas:** um ficheiro `.json` por dia na pasta privada do app, mantendo as últimas 7. Antes de importar um backup ou de apagar tudo, é feita sempre uma cópia extra. A escrita usa um ficheiro temporário e só depois o renomeia, para nunca deixar uma cópia a meio.
 - **Recuperação:** se a base de dados estiver danificada, o ficheiro é guardado à parte (`.danificado-<data>`) e os dados são recuperados da cópia mais recente.
-- **Migrações versionadas:** o esquema tem versão (v2 acrescentou os emojis) e as atualizações do app migram os dados sem perdas. Os backups antigos continuam a importar.
+- **Migrações versionadas:** o esquema tem versão (v3: ações para desfazer, emergências, prioridade dos pagamentos) e as atualizações do app migram os dados sem perdas. Os backups antigos continuam a importar.
+- **Desfazer seguro:** cada ação fica registada na tabela `acao` e tudo o que grava leva o seu `acao_id`; desfazer remove essas linhas numa só transação e recalcula as metas.
 - O ecrã **Mais › Dados** mostra o estado, a contagem por tabela e as cópias, com as opções "Verificar" e "Restaurar".
 
-### Design e microinterações
+### Design
 
-- Ícones [Phosphor](https://phosphoricons.com) (fontes Bold/Fill incluídas em `assets/fonts`, licença MIT) e **emojis** em categorias, botões rápidos e metas, com um seletor de emoji nos editores.
-- `lib/widgets/animacoes.dart` reúne as animações do app:
-  - entrada em cascata (`Surgir`);
-  - escala ao premir com vibração (`Pressionavel`);
-  - números que contam até ao novo valor (`NumeroAnimado`);
-  - salto elástico quando um valor muda (`Saltitar`);
-  - `Pulsar`, `Flutuar` e `Acenar` (👋);
-  - esqueletos de carregamento;
-  - confetes;
-  - valor flutuante "−25 MT" ao registar;
-  - transição *fade-through* entre separadores.
-- No ecrã Hoje, o cartão principal tem um fundo "aurora" animado, um anel de progresso e um emoji de humor (😎 🙂 😬 🔥 🥶).
-- Na barra inferior, o separador ativo ganha uma pílula e o ícone salta; o botão **+** pulsa e roda ao abrir o menu.
-- O Modo Pausa tem um círculo que "respira" ao ritmo de 4 s e mostra confetes quando desistes da compra.
-- Todas as animações respeitam a opção do Android **"Remover animações"**.
+- Baseado no modelo roxo escolhido: fundo branco, cartões cinza claros e planos, cartão de saldo em lilás suave, roxo só como cor de destaque, valores negativos a vermelho.
+- Tipografia **Inter** e ícones de linha **Phosphor** (fontes incluídas em `assets/fonts`, licenças OFL e MIT). Sem emojis.
+- Animações discretas: entrada suave das secções, escala ao premir, números que contam, barras que enchem (`lib/widgets/animacoes.dart`); respeitam a opção do Android "Remover animações".
+- Modo escuro automático.
 
 ### Regras de cálculo (secção 6 do enunciado)
 
@@ -89,7 +79,8 @@ android/app/src/main/
   res/layout, res/xml          layouts e configuração dos widgets
 test/
   calculo_test.dart         regras de cálculo e fluxo completo (salário → fechar mês, backup)
-  integridade_test.dart     reparação de danos, transações atómicas, migração v1→v2, backups antigos
+  integridade_test.dart     reparação de danos, transações atómicas, migração v1→v3, backups antigos
+  carteira_test.dart        ajuste de saldo, pagamentos com prioridade, emergências e desfazer
   ecras_test.dart           desenha todos os ecrãs principais (falha com erros de layout)
 ```
 

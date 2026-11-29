@@ -54,6 +54,36 @@ class AppState extends ChangeNotifier {
   ResultadoDia dia = const ResultadoDia(0, 0, 0, false);
   Map<String, Set<String>> marcados = {};
 
+  List<Emergencia> emergenciasMes = [];
+
+  /// Dinheiro que tens agora na carteira (antes dos pagamentos previstos).
+  int get saldoAtual => livre + fixasPorPagar;
+
+  /// Pagamentos ainda por fazer: primeiro os prioritários, depois por data.
+  List<FixaMes> get pagamentosPendentes {
+    final l = fixasMes.where((f) => !f.paga).toList();
+    l.sort((a, b) {
+      if (a.prioritario != b.prioritario) return a.prioritario ? -1 : 1;
+      return dataPagamento(a).compareTo(dataPagamento(b));
+    });
+    return l;
+  }
+
+  int get pagamentosPrioritarios =>
+      fixasMes.where((f) => !f.paga && f.prioritario).fold(0, (a, f) => a + f.valor);
+
+  /// Data prevista de um pagamento (pontual: a data; fixa: o dia de vencimento).
+  DateTime dataPagamento(FixaMes f) {
+    if (f.dataPrevista != null) return f.dataPrevista!;
+    if (!f.recorrente) return soData(proxSalario).subtract(const Duration(days: 1));
+    if (f.diaVencimento <= 0) return soData(mes.inicio);
+    var d = diaNoMes(mes.inicio.year, mes.inicio.month, f.diaVencimento);
+    if (d.isBefore(soData(mes.inicio))) {
+      d = diaNoMes(mes.inicio.year, mes.inicio.month + 1, f.diaVencimento);
+    }
+    return d;
+  }
+
   // Internet
   int netHojePacotes = 0;
   int netHojeValor = 0;
@@ -72,6 +102,9 @@ class AppState extends ChangeNotifier {
 
   bool esconder = false;
 
+  /// Id da última ação feita (para o botão "Desfazer").
+  String? ultimaAcao;
+
   /// Mensagem a mostrar uma vez no arranque (ex.: dados recuperados/reparados).
   String? avisoArranque;
 
@@ -82,10 +115,13 @@ class AppState extends ChangeNotifier {
   Categoria? get catInternet => categorias.where((c) => c.sistema == Sistema.internet).firstOrNull;
   Categoria? get catTransporte =>
       categorias.where((c) => c.sistema == Sistema.transporte).firstOrNull;
+  Categoria? get catEmergencia =>
+      categorias.where((c) => c.sistema == Sistema.emergencia).firstOrNull;
   Categoria? get catComida => categorias.where((c) => c.sistema == Sistema.comida).firstOrNull;
 
   bool get hojeSemComida => marcados[TipoDia.semComidaFora]?.contains(chaveData(hoje)) ?? false;
   bool get hojeSemAulas => marcados[TipoDia.semAulas]?.contains(chaveData(hoje)) ?? false;
+  bool get hojeConfirmado => marcados[TipoDia.confirmado]?.contains(chaveData(hoje)) ?? false;
   bool get hojeSemGastos => marcados[TipoDia.semGastos]?.contains(chaveData(hoje)) ?? false;
   bool get hojeEDiaDeAulas => config.diasAulas.contains(hoje.weekday);
 
@@ -155,6 +191,7 @@ class AppState extends ChangeNotifier {
 
     _calcularInternet();
     poupadoPausa = await repo.poupadoComPausa();
+    emergenciasMes = await repo.emergencias(mesId: mes.id);
 
     await _atualizarPontuacao();
     carregado = true;
@@ -255,7 +292,8 @@ class AppState extends ChangeNotifier {
   }) async {
     final antesNetMes = netMesValor;
     final antesHoje = dia.gastoHoje;
-    final id = await repo.transacao((r) async {
+    final nomeAcao = descricao.isNotEmpty ? descricao : (catPorId[categoriaId]?.nome ?? 'Gasto');
+    final (id, acao) = await repo.comAcao(TipoAcao.gasto, nomeAcao, -valor, mes.id, (r) async {
       final id = await r.inserirGasto(
         Gasto(
           mesId: mes.id,
@@ -273,6 +311,7 @@ class AppState extends ChangeNotifier {
       if (antesDeGravar != null) await antesDeGravar(r);
       return id;
     });
+    ultimaAcao = acao;
     await carregar();
     await _verificarAlertas(categoriaId, antesNetMes, antesHoje);
     return id;
@@ -345,7 +384,14 @@ class AppState extends ChangeNotifier {
   // ───────────────────────── Modo Pausa ─────────────────────────
 
   Future<void> desistirPacote(int valor, String? motivo) async {
-    await repo.registarPausa(valor, 'desistiu', motivo);
+    final (_, acao) = await repo.comAcao(
+      TipoAcao.gasto,
+      'Desististe de um pacote de internet',
+      0,
+      mes.id,
+      (r) => r.registarPausa(valor, 'desistiu', motivo),
+    );
+    ultimaAcao = acao;
     await carregar();
   }
 
@@ -365,7 +411,7 @@ class AppState extends ChangeNotifier {
 
   /// Regista o salário e separa as despesas fixas. Devolve o total das fixas.
   Future<int> receberSalario(int valor) async {
-    await repo.transacao((r) async {
+    final (_, acao) = await repo.comAcao(TipoAcao.salario, 'Salário', valor, mes.id, (r) async {
       await r.inserirEntrada(
         Entrada(
           mesId: mes.id,
@@ -377,6 +423,7 @@ class AppState extends ChangeNotifier {
       );
       await r.gerarFixasDoMes(mes.id);
     });
+    ultimaAcao = acao;
     await carregar();
     return fixasMes.fold<int>(0, (a, f) => a + f.valor);
   }
@@ -387,20 +434,28 @@ class AppState extends ChangeNotifier {
     required Map<int, int> metasValores,
     required bool naoConsegui,
   }) async {
-    await repo.transacao((r) async {
-      if (!naoConsegui) {
-        if (reserva > 0) await r.movimentarReserva(reserva, 'Paga-te primeiro', mes.id);
-        for (final e in metasValores.entries) {
-          if (e.value > 0) await r.movimentarMeta(e.key, e.value, 'Paga-te primeiro', mes.id);
+    final total = naoConsegui ? 0 : reserva + metasValores.values.fold<int>(0, (a, b) => a + b);
+    final (_, acao) = await repo.comAcao(
+      TipoAcao.separar,
+      naoConsegui ? '"Hoje não consigo" separar' : 'Separado para ti (reserva e metas)',
+      -total,
+      mes.id,
+      (r) async {
+        if (!naoConsegui) {
+          if (reserva > 0) await r.movimentarReserva(reserva, 'Paga-te primeiro', mes.id);
+          for (final e in metasValores.entries) {
+            if (e.value > 0) await r.movimentarMeta(e.key, e.value, 'Paga-te primeiro', mes.id);
+          }
         }
-      }
-      await r.registarSeparacao(
-        mes.id,
-        naoConsegui ? 0 : reserva,
-        naoConsegui ? 0 : metasValores.values.fold(0, (a, b) => a + b),
-        naoConsegui,
-      );
-    });
+        await r.registarSeparacao(
+          mes.id,
+          naoConsegui ? 0 : reserva,
+          naoConsegui ? 0 : metasValores.values.fold(0, (a, b) => a + b),
+          naoConsegui,
+        );
+      },
+    );
+    ultimaAcao = acao;
     await carregar();
   }
 
@@ -411,7 +466,7 @@ class AppState extends ChangeNotifier {
     int paraReserva = 0,
     Map<int, int> paraMetas = const {},
   }) async {
-    await repo.transacao((r) async {
+    final (_, acao) = await repo.comAcao(TipoAcao.extra, descricao, valor, mes.id, (r) async {
       await r.inserirEntrada(
         Entrada(
           mesId: mes.id,
@@ -426,6 +481,7 @@ class AppState extends ChangeNotifier {
         if (e.value > 0) await r.movimentarMeta(e.key, e.value, 'Extra: $descricao', mes.id);
       }
     });
+    ultimaAcao = acao;
     await carregar();
     await _verificarMetas();
   }
@@ -443,7 +499,18 @@ class AppState extends ChangeNotifier {
   // ───────────────────────── Despesas fixas ─────────────────────────
 
   Future<void> alternarFixa(FixaMes f) async {
-    await repo.transacao((r) async {
+    if (f.paga) {
+      // Desmarcar = desfazer o pagamento (apaga o gasto criado).
+      await repo.transacao((r) async {
+        if (f.gastoId != null) await r.apagarGasto(f.gastoId!);
+        await r.marcarFixa(f.id, paga: false);
+      });
+      await carregar();
+      return;
+    }
+    final (_, acao) = await repo.comAcao(TipoAcao.pagamento, 'Pago: ${f.nome}', -f.valor, mes.id, (
+      r,
+    ) async {
       if (f.paga) {
         if (f.gastoId != null) await r.apagarGasto(f.gastoId!);
         await r.marcarFixa(f.id, paga: false);
@@ -460,6 +527,7 @@ class AppState extends ChangeNotifier {
         await r.marcarFixa(f.id, paga: true, gastoId: id);
       }
     });
+    ultimaAcao = acao;
     await carregar();
   }
 
@@ -487,7 +555,14 @@ class AppState extends ChangeNotifier {
 
   /// Devolve a meta se ficou atingida com este depósito.
   Future<Meta?> depositarMeta(Meta m, int valor) async {
-    await repo.movimentarMeta(m.id!, valor, 'Depósito', mes.id);
+    final (_, acao) = await repo.comAcao(
+      TipoAcao.meta,
+      'Guardado na meta ${m.nome}',
+      -valor,
+      mes.id,
+      (r) => r.movimentarMeta(m.id!, valor, 'Depósito', mes.id),
+    );
+    ultimaAcao = acao;
     await carregar();
     final atual = metas.firstWhere((x) => x.id == m.id);
     await _verificarMetas();
@@ -495,35 +570,50 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> retirarMeta(Meta m, int valor, String motivo) async {
-    await repo.movimentarMeta(m.id!, -valor, motivo, mes.id);
+    final (_, acao) = await repo.comAcao(
+      TipoAcao.meta,
+      'Retirado da meta ${m.nome}',
+      valor,
+      mes.id,
+      (r) => r.movimentarMeta(m.id!, -valor, motivo, mes.id),
+    );
+    ultimaAcao = acao;
     await carregar();
   }
 
   /// Regista a compra de uma meta atingida: o dinheiro sai da meta e vira gasto.
   Future<void> comprarMeta(Meta m, int categoriaId) async {
-    await repo.transacao((r) async {
-      await r.movimentarMeta(m.id!, -m.valorAtual, 'Compra: ${m.nome}', mes.id);
-      await r.inserirGasto(
-        Gasto(
-          mesId: mes.id,
-          categoriaId: categoriaId,
-          descricao: m.nome,
-          valor: m.valorAtual,
-          dataHora: agora,
-        ),
-      );
-      await r.atualizarMeta(
-        Meta(
-          id: m.id,
-          nome: m.nome,
-          valorAlvo: m.valorAlvo,
-          valorAtual: 0,
-          dataAlvo: m.dataAlvo,
-          icone: m.icone,
-          concluida: true,
-        ),
-      );
-    });
+    final (_, acao) = await repo.comAcao(
+      TipoAcao.meta,
+      'Compra da meta ${m.nome}',
+      -m.valorAtual,
+      mes.id,
+      extra: 'meta_concluida:${m.id}',
+      (r) async {
+        await r.movimentarMeta(m.id!, -m.valorAtual, 'Compra: ${m.nome}', mes.id);
+        await r.inserirGasto(
+          Gasto(
+            mesId: mes.id,
+            categoriaId: categoriaId,
+            descricao: m.nome,
+            valor: m.valorAtual,
+            dataHora: agora,
+          ),
+        );
+        await r.atualizarMeta(
+          Meta(
+            id: m.id,
+            nome: m.nome,
+            valorAlvo: m.valorAlvo,
+            valorAtual: 0,
+            dataAlvo: m.dataAlvo,
+            icone: m.icone,
+            concluida: true,
+          ),
+        );
+      },
+    );
+    ultimaAcao = acao;
     await carregar();
   }
 
@@ -536,24 +626,182 @@ class AppState extends ChangeNotifier {
   // ───────────────────────── Reserva ─────────────────────────
 
   Future<void> depositarReserva(int valor, String motivo) async {
-    await repo.movimentarReserva(valor, motivo, mes.id);
+    final (_, acao) = await repo.comAcao(
+      TipoAcao.reserva,
+      'Guardado na reserva',
+      -valor,
+      mes.id,
+      (r) => r.movimentarReserva(valor, motivo, mes.id),
+    );
+    ultimaAcao = acao;
     await carregar();
   }
 
   /// Retirar da reserva: o valor volta para o mês como entrada.
   Future<void> retirarReserva(int valor, String motivo) async {
-    await repo.transacao((r) async {
-      await r.movimentarReserva(-valor, motivo, mes.id);
-      await r.inserirEntrada(
+    final (_, acao) = await repo.comAcao(
+      TipoAcao.reserva,
+      'Retirado da reserva: $motivo',
+      valor,
+      mes.id,
+      (r) async {
+        await r.movimentarReserva(-valor, motivo, mes.id);
+        await r.inserirEntrada(
+          Entrada(
+            mesId: mes.id,
+            tipo: TipoEntrada.reservaRetirada,
+            descricao: 'Da reserva: $motivo',
+            valor: valor,
+            data: agora,
+          ),
+        );
+      },
+    );
+    ultimaAcao = acao;
+    await carregar();
+  }
+
+  // ───────────────────────── Desfazer ─────────────────────────
+
+  /// Desfaz uma ação (gasto, entrada, depósito, pagamento, emergência…).
+  Future<bool> desfazer(String acaoId) async {
+    final ok = await repo.desfazerAcao(acaoId);
+    if (ultimaAcao == acaoId) ultimaAcao = null;
+    await carregar();
+    return ok;
+  }
+
+  // ───────────────────────── Carteira ─────────────────────────
+
+  /// "Tenho agora X": regista a diferença como ajuste de saldo.
+  Future<void> ajustarSaldo(int novoSaldo, {String nota = ''}) async {
+    final dif = novoSaldo - saldoAtual;
+    if (dif == 0) return;
+    final (_, acao) = await repo.comAcao(
+      TipoAcao.ajuste,
+      'Saldo ajustado para ${mt(novoSaldo, forcar: true)}',
+      dif,
+      mes.id,
+      (r) => r.inserirEntrada(
         Entrada(
           mesId: mes.id,
-          tipo: TipoEntrada.reservaRetirada,
-          descricao: 'Da reserva: $motivo',
-          valor: valor,
+          tipo: TipoEntrada.ajuste,
+          descricao: nota.isEmpty ? 'Ajuste de saldo' : nota,
+          valor: dif,
           data: agora,
         ),
+      ),
+    );
+    ultimaAcao = acao;
+    await carregar();
+  }
+
+  // ───────────────────────── Pagamentos previstos ─────────────────────────
+
+  Future<void> adicionarPagamento({
+    required String nome,
+    required int valor,
+    required bool prioritario,
+    DateTime? data,
+    int? categoriaId,
+  }) async {
+    final cat =
+        categoriaId ??
+        categorias.where((c) => c.icone == 'outros').firstOrNull?.id ??
+        categorias.first.id!;
+    final (_, acao) = await repo.comAcao(
+      TipoAcao.pagamento,
+      'Pagamento previsto: $nome',
+      0,
+      mes.id,
+      (r) => r.inserirPagamento(
+        mesId: mes.id,
+        nome: nome,
+        valor: valor,
+        categoriaId: cat,
+        prioritario: prioritario,
+        data: data,
+      ),
+    );
+    ultimaAcao = acao;
+    await carregar();
+  }
+
+  Future<void> editarPagamento(
+    FixaMes f, {
+    required String nome,
+    required int valor,
+    required bool prioritario,
+    DateTime? data,
+  }) async {
+    await repo.atualizarPagamento(
+      f.id,
+      nome: nome,
+      valor: valor,
+      prioritario: prioritario,
+      data: data,
+    );
+    await carregar();
+  }
+
+  Future<void> apagarPagamento(FixaMes f) async {
+    await repo.apagarPagamento(f.id);
+    await carregar();
+  }
+
+  // ───────────────────────── Emergências ─────────────────────────
+
+  /// Declara uma emergência. Com [usarReserva], o valor sai primeiro da reserva
+  /// (até ao que houver); o resto sai do saldo do mês.
+  Future<void> declararEmergencia({
+    required String tipo,
+    required String descricao,
+    required int valor,
+    bool usarReserva = true,
+  }) async {
+    final daReserva = usarReserva ? (valor < saldoReserva ? valor : saldoReserva) : 0;
+    final nome = tiposEmergencia[tipo] ?? 'Emergência';
+    final (_, acao) = await repo.comAcao(TipoAcao.emergencia, 'Emergência: $nome', -valor, mes.id, (
+      r,
+    ) async {
+      if (daReserva > 0) {
+        await r.movimentarReserva(-daReserva, 'Emergência: $nome', mes.id);
+        await r.inserirEntrada(
+          Entrada(
+            mesId: mes.id,
+            tipo: TipoEntrada.reservaRetirada,
+            descricao: 'Da reserva: emergência ($nome)',
+            valor: daReserva,
+            data: agora,
+          ),
+        );
+      }
+      await r.inserirGasto(
+        Gasto(
+          mesId: mes.id,
+          categoriaId: catEmergencia?.id ?? categorias.first.id!,
+          descricao: descricao.isEmpty ? 'Emergência: $nome' : descricao,
+          valor: valor,
+          dataHora: agora,
+        ),
+      );
+      await r.inserirEmergencia(
+        tipo: tipo,
+        descricao: descricao,
+        valor: valor,
+        daReserva: daReserva,
+        mesId: mes.id,
       );
     });
+    ultimaAcao = acao;
+    await carregar();
+  }
+
+  // ───────────────────────── Confirmação diária ─────────────────────────
+
+  /// "Confirmo os gastos de hoje": conta para a pontuação e cancela o lembrete de hoje.
+  Future<void> confirmarDia() async {
+    await repo.marcarDia(hoje, TipoDia.confirmado, true);
     await carregar();
   }
 
@@ -673,7 +921,10 @@ class AppState extends ChangeNotifier {
       final gastos = eHoje ? gastosHoje : await repo.gastosDoDia(d);
       final netG = gastos.where((g) => g.categoriaId == net);
       final limiteDia = eHoje ? dia.limite : (limitesGuardados[k] ?? ultimoLimite ?? 0);
-      final marcSemGastos = (await repo.diasMarcados(d, d))[TipoDia.semGastos]?.isNotEmpty ?? false;
+      final marcadosDia = await repo.diasMarcados(d, d);
+      final marcSemGastos =
+          (marcadosDia[TipoDia.semGastos]?.isNotEmpty ?? false) ||
+          (marcadosDia[TipoDia.confirmado]?.isNotEmpty ?? false);
       final fim = DateTime(d.year, d.month, d.day + 1);
       final desist = await repo.desistenciasEntre(d, fim);
       final p = pontosDoDia(

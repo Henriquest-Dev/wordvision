@@ -51,27 +51,7 @@ Future<RelatorioIntegridade> verificarEReparar(Database db) async {
     final t = r.ex;
 
     // 1. Tabelas, colunas e índices de acordo com o esquema.
-    final existentes = (await t.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'"))
-        .map((e) => e['name'] as String)
-        .toSet();
-    final criadas = <String>[];
-    final colunasNovas = <String>[];
-    for (final tab in esquema.keys) {
-      if (!existentes.contains(tab)) {
-        await t.execute(sqlCriarTabela(tab));
-        criadas.add(tab);
-        continue;
-      }
-      final cols = await colunasDe(t, tab);
-      for (final (nome, def) in esquema[tab]!) {
-        if (cols.contains(nome)) continue;
-        await t.execute('ALTER TABLE $tab ADD COLUMN $nome ${_defParaAdicionar(def)}');
-        colunasNovas.add('$tab.$nome');
-      }
-    }
-    for (final e in indices.entries) {
-      await t.execute('CREATE INDEX IF NOT EXISTS ${e.key} ON ${e.value}');
-    }
+    final (criadas, colunasNovas) = await sincronizarEsquema(t);
     v.add(
       Verificacao(
         'Tabelas (${esquema.length})',
@@ -107,6 +87,7 @@ Future<RelatorioIntegridade> verificarEReparar(Database db) async {
       Sistema.transporte: ('Transporte', 'transporte', 0xFF1E88E5, TipoCategoria.diaria),
       Sistema.comida: ('Comida', 'comida', 0xFFEF6C00, TipoCategoria.diaria),
       Sistema.internet: ('Internet', 'internet', 0xFF6C3DF4, TipoCategoria.variavel),
+      Sistema.emergencia: ('Emergências', 'emergencia', 0xFFE5484D, TipoCategoria.variavel),
     };
     final repostas = <String>[];
     for (final e in sistema.entries) {
@@ -217,7 +198,8 @@ Future<RelatorioIntegridade> verificarEReparar(Database db) async {
     // 9. Valores inválidos (negativos ou zero) em gastos e entradas.
     final invalidos =
         await t.rawDelete('DELETE FROM gasto WHERE valor <= 0') +
-        await t.rawDelete('DELETE FROM entrada WHERE valor <= 0');
+        // (os ajustes de saldo podem ser negativos)
+        await t.rawDelete("DELETE FROM entrada WHERE valor <= 0 AND tipo != 'ajuste'");
     v.add(
       Verificacao(
         'Valores',
@@ -245,16 +227,6 @@ Future<RelatorioIntegridade> verificarEReparar(Database db) async {
   });
 
   return RelatorioIntegridade(v, await Repo(db).contagens(), DateTime.now());
-}
-
-/// Ao adicionar uma coluna em falta, o SQLite não aceita NOT NULL sem DEFAULT
-/// nem PRIMARY KEY: relaxa a definição nesses casos.
-String _defParaAdicionar(String def) {
-  var d = def.replaceAll('PRIMARY KEY', '').replaceAll('AUTOINCREMENT', '');
-  if (d.contains('NOT NULL') && !d.contains('DEFAULT')) {
-    d = d.replaceAll('NOT NULL', d.contains('TEXT') ? "NOT NULL DEFAULT ''" : 'NOT NULL DEFAULT 0');
-  }
-  return d.trim();
 }
 
 Future<int> _categoriaOutros(DatabaseExecutor t) async {
@@ -287,7 +259,12 @@ class CopiasLocais {
 
   /// Cópias existentes, da mais recente para a mais antiga.
   static Future<List<File>> listar() async {
-    final d = await pasta();
+    final Directory d;
+    try {
+      d = await pasta();
+    } catch (_) {
+      return [];
+    }
     final f = d.listSync().whereType<File>().where((e) => e.path.endsWith('.json')).toList()
       ..sort((a, b) => b.path.compareTo(a.path));
     return f;

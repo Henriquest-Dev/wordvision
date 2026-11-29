@@ -55,7 +55,6 @@ class _PausaScreenState extends State<PausaScreen> {
     HapticFeedback.mediumImpact();
     await s.desistirPacote(widget.valor, motivo);
     setState(() => desistiu = true);
-    if (mounted) lancarConfetes(context, quantidade: 120);
     await Future<void>.delayed(const Duration(milliseconds: 1800));
     if (mounted) Navigator.pop(context);
   }
@@ -97,13 +96,18 @@ class _PausaScreenState extends State<PausaScreen> {
                 duration: const Duration(milliseconds: 900),
                 curve: Curves.elasticOut,
                 builder: (_, v, child) => Transform.scale(scale: v, child: child),
-                child: const Text('🎉', style: TextStyle(fontSize: 84)),
+                child: const CirculoIcone(
+                  PhosphorIconsRegular.piggyBank,
+                  tamanho: 96,
+                  fundo: Colors.white,
+                  cor: Cores.roxo,
+                ),
               ),
               const SizedBox(height: 16),
               Text(
                 'Poupaste ${mt(widget.valor, forcar: true)}!',
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: Cores.tinta,
                   fontSize: 30,
                   fontWeight: FontWeight.w900,
                 ),
@@ -111,7 +115,7 @@ class _PausaScreenState extends State<PausaScreen> {
               const SizedBox(height: 8),
               Text(
                 'Total poupado com o Modo Pausa: ${mt(s.poupadoPausa, forcar: true)}',
-                style: const TextStyle(color: Colors.white70, fontSize: 15),
+                style: const TextStyle(color: Cores.muted, fontSize: 15),
               ),
             ],
           ),
@@ -123,7 +127,7 @@ class _PausaScreenState extends State<PausaScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(PhosphorIconsBold.x),
+          icon: const Icon(PhosphorIconsRegular.x),
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text('Modo Pausa'),
@@ -133,11 +137,7 @@ class _PausaScreenState extends State<PausaScreen> {
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
           children: [
             Cartao(
-              gradiente: const LinearGradient(
-                colors: [Cores.roxoProfundo, Cores.roxo],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+              gradiente: Cores.gradienteSaldo,
               padding: const EdgeInsets.all(22),
               child: Row(
                 children: [
@@ -156,18 +156,18 @@ class _PausaScreenState extends State<PausaScreen> {
                                   ? 1
                                   : 1 - restante / s.config.pausaSegundos,
                               strokeWidth: 6,
-                              color: Colors.white,
-                              backgroundColor: Colors.white24,
+                              color: Cores.roxo,
+                              backgroundColor: Colors.white,
                             ),
                           ),
                           AnimatedSwitcher(
                             duration: Mov.rapido,
                             transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
                             child: Text(
-                              restante > 0 ? '$restante' : '🧘',
+                              restante > 0 ? '$restante' : '✓',
                               key: ValueKey(restante),
                               style: const TextStyle(
-                                color: Colors.white,
+                                color: Cores.tinta,
                                 fontSize: 26,
                                 fontWeight: FontWeight.w900,
                               ),
@@ -185,7 +185,7 @@ class _PausaScreenState extends State<PausaScreen> {
                         const Text(
                           'Respira um momento',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: Cores.tinta,
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
                           ),
@@ -193,7 +193,7 @@ class _PausaScreenState extends State<PausaScreen> {
                         const SizedBox(height: 4),
                         Text(
                           'Já compraste ${plural(s.netHojePacotes, 'pacote', 'pacotes')} hoje.',
-                          style: const TextStyle(color: Colors.white70, fontSize: 14.5),
+                          style: const TextStyle(color: Cores.muted, fontSize: 14.5),
                         ),
                       ],
                     ),
@@ -209,9 +209,9 @@ class _PausaScreenState extends State<PausaScreen> {
             const SizedBox(height: 12),
             Row(
               children: [
-                Expanded(child: _opcao('trabalho', 'Trabalho', PhosphorIconsBold.briefcase)),
+                Expanded(child: _opcao('trabalho', 'Trabalho', PhosphorIconsRegular.briefcase)),
                 const SizedBox(width: 12),
-                Expanded(child: _opcao('lazer', 'Lazer', PhosphorIconsBold.gameController)),
+                Expanded(child: _opcao('lazer', 'Lazer', PhosphorIconsRegular.gameController)),
               ],
             ),
             const SizedBox(height: 20),
@@ -225,12 +225,12 @@ class _PausaScreenState extends State<PausaScreen> {
                   ),
                   const SizedBox(height: 10),
                   _equivale(
-                    PhosphorIconsBold.bus,
+                    PhosphorIconsRegular.bus,
                     '${decimal(diasTransp)} ${diasTransp == 1 ? 'dia' : 'dias'} de transporte',
                   ),
                   if (meta != null)
                     _equivale(
-                      PhosphorIconsBold.flag,
+                      PhosphorIconsRegular.flag,
                       '${decimal(pctMeta!)}% da tua meta ${meta.nome}',
                     ),
                   const Divider(height: 26),
@@ -247,7 +247,7 @@ class _PausaScreenState extends State<PausaScreen> {
             FilledButton.icon(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(58)),
               onPressed: _desistir,
-              icon: const Icon(PhosphorIconsBold.piggyBank),
+              icon: const Icon(PhosphorIconsRegular.piggyBank),
               label: Text('Desistir e poupar ${mt(widget.valor, forcar: true)}'),
             ),
             const SizedBox(height: 12),
@@ -293,7 +293,7 @@ class _PausaScreenState extends State<PausaScreen> {
                 scale: sel ? 1.2 : 1,
                 duration: Mov.medio,
                 curve: Curves.easeOutBack,
-                child: Text(v == 'trabalho' ? '💼' : '🎮', style: const TextStyle(fontSize: 30)),
+                child: Icon(icon, size: 30, color: sel ? Colors.white : cs.primary),
               ),
               const SizedBox(height: 6),
               Text(

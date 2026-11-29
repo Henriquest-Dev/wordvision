@@ -13,10 +13,18 @@ class Repo {
   /// Executor atual: a própria base de dados, ou a transação em curso.
   final DatabaseExecutor ex;
 
-  Repo(this.db) : ex = db;
-  Repo._emTransacao(this.db, Transaction t) : ex = t;
+  /// Ação em curso: tudo o que for inserido fica marcado com este id,
+  /// para poder ser desfeito de uma só vez.
+  final String? acaoAtual;
+
+  Repo(this.db) : ex = db, acaoAtual = null;
+  Repo._emTransacao(this.db, Transaction t, [this.acaoAtual]) : ex = t;
 
   bool get emTransacao => ex is Transaction;
+
+  /// Marca uma linha com a ação em curso.
+  Map<String, Object?> _t(Map<String, Object?> m) =>
+      acaoAtual == null ? m : {...m, 'acao_id': acaoAtual};
 
   /// Executa [f] numa transação atómica: ou tudo fica gravado, ou nada.
   /// Se já estivermos numa transação, reutiliza-a (sem transações aninhadas).
@@ -24,6 +32,166 @@ class Repo {
     if (emTransacao) return f(this);
     return db.transaction((t) => f(Repo._emTransacao(db, t)));
   }
+
+  // ───────────────────────── Ações (desfazer) ─────────────────────────
+
+  static int _seq = 0;
+  static String _novoId() =>
+      '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${(_seq++).toRadixString(36)}';
+
+  /// Regista uma ação e executa [f] numa transação em que todas as linhas
+  /// inseridas ficam ligadas a ela. Devolve (resultado, id da ação).
+  Future<(T, String)> comAcao<T>(
+    String tipo,
+    String descricao,
+    int valor,
+    int? mesId,
+    Future<T> Function(Repo r) f, {
+    String? extra,
+  }) {
+    final id = _novoId();
+    return db.transaction((t) async {
+      await t.insert('acao', {
+        'id': id,
+        'tipo': tipo,
+        'descricao': descricao,
+        'valor': valor,
+        'data': DateTime.now().toIso8601String(),
+        'mes_id': mesId,
+        'desfeita': 0,
+        'extra': extra,
+      });
+      final r = await f(Repo._emTransacao(db, t, id));
+      return (r, id);
+    });
+  }
+
+  /// Desfaz uma ação: remove tudo o que ela gravou e recalcula o que depende disso.
+  /// Devolve falso se a ação não existe ou já foi desfeita.
+  Future<bool> desfazerAcao(String id) => transacao((r) async {
+    final t = r.ex;
+    final a = await t.query('acao', where: 'id = ?', whereArgs: [id]);
+    if (a.isEmpty || (a.first['desfeita'] as int) == 1) return false;
+    for (final tab in [
+      'gasto',
+      'entrada',
+      'movimento_meta',
+      'movimento_reserva',
+      'emergencia',
+      'separacao_salario',
+      'pausa_internet',
+    ]) {
+      await t.delete(tab, where: 'acao_id = ?', whereArgs: [id]);
+    }
+    // Pagamentos criados por esta ação (ainda por pagar) desaparecem;
+    // os que foram pagos com um gasto já apagado voltam a "por pagar".
+    await t.delete('fixa_mes', where: 'acao_id = ? AND paga = 0', whereArgs: [id]);
+    await t.rawUpdate(
+      'UPDATE fixa_mes SET paga = 0, gasto_id = NULL '
+      'WHERE paga = 1 AND gasto_id IS NOT NULL AND gasto_id NOT IN (SELECT id FROM gasto)',
+    );
+    final extra = a.first['extra'] as String?;
+    if (extra != null && extra.startsWith('meta_concluida:')) {
+      await t.update(
+        'meta',
+        {'concluida': 0},
+        where: 'id = ?',
+        whereArgs: [int.parse(extra.substring(15))],
+      );
+    }
+    await r.recalcularMetas();
+    await t.update('acao', {'desfeita': 1}, where: 'id = ?', whereArgs: [id]);
+    return true;
+  });
+
+  /// Valor de cada meta ativa = soma dos seus movimentos (mínimo 0).
+  Future<void> recalcularMetas() async {
+    await ex.rawUpdate(
+      'UPDATE meta SET valor_atual = MAX(0, COALESCE((SELECT SUM(valor) FROM movimento_meta m '
+      'WHERE m.meta_id = meta.id), 0)) WHERE concluida = 0',
+    );
+  }
+
+  Future<List<Acao>> acoes({int limite = 60}) async {
+    final rows = await ex.query('acao', orderBy: 'data DESC', limit: limite);
+    return rows.map(Acao.fromMap).toList();
+  }
+
+  // ───────────────────────── Emergências ─────────────────────────
+
+  Future<int> inserirEmergencia({
+    required String tipo,
+    required String descricao,
+    required int valor,
+    required int daReserva,
+    required int mesId,
+  }) => ex.insert(
+    'emergencia',
+    _t({
+      'data': DateTime.now().toIso8601String(),
+      'tipo': tipo,
+      'descricao': descricao,
+      'valor': valor,
+      'da_reserva': daReserva,
+      'mes_id': mesId,
+    }),
+  );
+
+  Future<List<Emergencia>> emergencias({int? mesId}) async {
+    final rows = await ex.query(
+      'emergencia',
+      where: mesId == null ? null : 'mes_id = ?',
+      whereArgs: mesId == null ? null : [mesId],
+      orderBy: 'data DESC',
+    );
+    return rows.map(Emergencia.fromMap).toList();
+  }
+
+  // ───────────────────────── Pagamentos previstos ─────────────────────────
+
+  /// Pagamento pontual planeado (não recorrente).
+  Future<int> inserirPagamento({
+    required int mesId,
+    required String nome,
+    required int valor,
+    required int categoriaId,
+    required bool prioritario,
+    DateTime? data,
+  }) => ex.insert(
+    'fixa_mes',
+    _t({
+      'mes_id': mesId,
+      'nome': nome,
+      'valor': valor,
+      'paga': 0,
+      'categoria_id': categoriaId,
+      'dia_vencimento': data?.day ?? 0,
+      'prioridade': prioritario ? 1 : 0,
+      'data_prevista': data == null ? null : chaveData(data),
+    }),
+  );
+
+  Future<void> atualizarPagamento(
+    int id, {
+    required String nome,
+    required int valor,
+    required bool prioritario,
+    DateTime? data,
+  }) => ex.update(
+    'fixa_mes',
+    {
+      'nome': nome,
+      'valor': valor,
+      'prioridade': prioritario ? 1 : 0,
+      'data_prevista': data == null ? null : chaveData(data),
+      if (data != null) 'dia_vencimento': data.day,
+    },
+    where: 'id = ?',
+    whereArgs: [id],
+  );
+
+  Future<void> apagarPagamento(int id) =>
+      ex.delete('fixa_mes', where: 'id = ? AND paga = 0', whereArgs: [id]);
 
   // ───────────────────────── Configurações ─────────────────────────
 
@@ -76,7 +244,7 @@ class Repo {
 
   // ───────────────────────── Entradas ─────────────────────────
 
-  Future<int> inserirEntrada(Entrada e) => ex.insert('entrada', e.toMap());
+  Future<int> inserirEntrada(Entrada e) => ex.insert('entrada', _t(e.toMap()));
 
   Future<void> apagarEntrada(int id) => ex.delete('entrada', where: 'id = ?', whereArgs: [id]);
 
@@ -125,7 +293,7 @@ class Repo {
 
   // ───────────────────────── Gastos ─────────────────────────
 
-  Future<int> inserirGasto(Gasto g) => ex.insert('gasto', g.toMap());
+  Future<int> inserirGasto(Gasto g) => ex.insert('gasto', _t(g.toMap()));
 
   Future<void> atualizarGasto(Gasto g) =>
       ex.update('gasto', g.toMap(), where: 'id = ?', whereArgs: [g.id]);
@@ -242,13 +410,16 @@ class Repo {
   Future<void> movimentarMeta(int metaId, int valor, String motivo, int mesId) async {
     await transacao((r) async {
       final t = r.ex;
-      await t.insert('movimento_meta', {
-        'meta_id': metaId,
-        'mes_id': mesId,
-        'valor': valor,
-        'data': DateTime.now().toIso8601String(),
-        'motivo': motivo,
-      });
+      await t.insert(
+        'movimento_meta',
+        r._t({
+          'meta_id': metaId,
+          'mes_id': mesId,
+          'valor': valor,
+          'data': DateTime.now().toIso8601String(),
+          'motivo': motivo,
+        }),
+      );
       await t.rawUpdate('UPDATE meta SET valor_atual = MAX(0, valor_atual + ?) WHERE id = ?', [
         valor,
         metaId,
@@ -284,7 +455,12 @@ class Repo {
 
   Future<void> movimentarReserva(int valor, String motivo, int mesId) => ex.insert(
     'movimento_reserva',
-    {'mes_id': mesId, 'valor': valor, 'data': DateTime.now().toIso8601String(), 'motivo': motivo},
+    _t({
+      'mes_id': mesId,
+      'valor': valor,
+      'data': DateTime.now().toIso8601String(),
+      'motivo': motivo,
+    }),
   );
 
   Future<List<Movimento>> movimentosReserva() async {
@@ -330,15 +506,19 @@ class Repo {
     var total = 0;
     for (final d in await despesasFixas()) {
       if (ids.contains(d.id)) continue;
-      await ex.insert('fixa_mes', {
-        'mes_id': mesId,
-        'despesa_fixa_id': d.id,
-        'nome': d.nome,
-        'valor': d.valor,
-        'paga': 0,
-        'categoria_id': d.categoriaId,
-        'dia_vencimento': d.diaVencimento,
-      });
+      await ex.insert(
+        'fixa_mes',
+        _t({
+          'mes_id': mesId,
+          'despesa_fixa_id': d.id,
+          'nome': d.nome,
+          'valor': d.valor,
+          'paga': 0,
+          'categoria_id': d.categoriaId,
+          'dia_vencimento': d.diaVencimento,
+          'prioridade': d.prioritario ? 1 : 0,
+        }),
+      );
       total += d.valor;
     }
     return total;
@@ -393,13 +573,15 @@ class Repo {
 
   // ───────────────────────── Modo Pausa ─────────────────────────
 
-  Future<void> registarPausa(int valor, String resultado, String? motivo) =>
-      ex.insert('pausa_internet', {
-        'data_hora': DateTime.now().toIso8601String(),
-        'valor': valor,
-        'resultado': resultado,
-        'motivo': motivo,
-      });
+  Future<void> registarPausa(int valor, String resultado, String? motivo) => ex.insert(
+    'pausa_internet',
+    _t({
+      'data_hora': DateTime.now().toIso8601String(),
+      'valor': valor,
+      'resultado': resultado,
+      'motivo': motivo,
+    }),
+  );
 
   Future<int> poupadoComPausa({DateTime? de, DateTime? ate}) async {
     final r = await ex.rawQuery(
@@ -473,14 +655,16 @@ class Repo {
 
   // ───────────────────────── "Separar para mim" ─────────────────────────
 
-  Future<void> registarSeparacao(int mesId, int reserva, int metas, bool naoConsegui) =>
-      ex.insert('separacao_salario', {
-        'mes_id': mesId,
-        'data': DateTime.now().toIso8601String(),
-        'reserva': reserva,
-        'metas': metas,
-        'nao_consegui': naoConsegui ? 1 : 0,
-      });
+  Future<void> registarSeparacao(int mesId, int reserva, int metas, bool naoConsegui) => ex.insert(
+    'separacao_salario',
+    _t({
+      'mes_id': mesId,
+      'data': DateTime.now().toIso8601String(),
+      'reserva': reserva,
+      'metas': metas,
+      'nao_consegui': naoConsegui ? 1 : 0,
+    }),
+  );
 
   Future<int> mesesSemSeparar() async {
     final r = await ex.rawQuery(

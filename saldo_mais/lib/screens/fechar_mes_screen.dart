@@ -64,23 +64,19 @@ class _FecharMesScreenState extends State<FecharMesScreen> {
             ),
             const SizedBox(height: 12),
             Cartao(
-              gradiente: const LinearGradient(
-                colors: [Cores.roxoProfundo, Cores.roxo],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+              gradiente: Cores.gradienteSaldo,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     sobra >= 0 ? 'Sobrou este mês' : 'Ficaste a dever',
-                    style: const TextStyle(color: Colors.white70),
+                    style: const TextStyle(color: Cores.muted),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     mt(sobra),
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: Cores.tinta,
                       fontSize: 36,
                       fontWeight: FontWeight.w900,
                     ),

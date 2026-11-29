@@ -170,7 +170,10 @@ class _SalarioScreenState extends State<SalarioScreen> {
         child: Column(
           children: [
             if (s.fixasMes.isEmpty)
-              const EstadoVazio('🧾', 'Não tens despesas fixas configuradas.'),
+              const EstadoVazio(
+                PhosphorIconsRegular.receipt,
+                'Não tens despesas fixas configuradas.',
+              ),
             for (final f in s.fixasMes)
               LinhaMovimento(
                 icon: icone(s.catPorId[f.categoriaId]?.icone),
@@ -198,7 +201,7 @@ class _SalarioScreenState extends State<SalarioScreen> {
         gradiente: const LinearGradient(colors: [Cores.lilas, Cores.lilasMedio]),
         child: Row(
           children: [
-            const IconeCirculo(PhosphorIconsBold.piggyBank, Cores.roxo, solido: true),
+            const IconeCirculo(PhosphorIconsRegular.piggyBank, Cores.roxo, solido: true),
             const SizedBox(width: 14),
             const Expanded(
               child: Text(
@@ -226,7 +229,7 @@ class _SalarioScreenState extends State<SalarioScreen> {
       FilledButton.icon(
         style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
         onPressed: () => _separar(false),
-        icon: const Icon(PhosphorIconsBold.lock),
+        icon: const Icon(PhosphorIconsRegular.lock),
         label: const Text('Separar agora'),
       ),
       const SizedBox(height: 10),
@@ -289,30 +292,26 @@ class PlanoMes extends StatelessWidget {
     final sobra = s.livre - previstoT - previstoC - netMax;
     final linhas = [
       (PhosphorIconsFill.house, 'Casa e fixas', fixas),
-      (PhosphorIconsBold.piggyBank, 'Reserva', s.reservaMes),
-      (PhosphorIconsBold.flag, 'Metas', s.metasMes),
-      (PhosphorIconsBold.bus, 'Transporte previsto ($dias dias)', previstoT),
-      (PhosphorIconsBold.forkKnife, 'Comida prevista', previstoC),
-      (PhosphorIconsBold.wifiHigh, 'Internet (máximo)', netMax),
+      (PhosphorIconsRegular.piggyBank, 'Reserva', s.reservaMes),
+      (PhosphorIconsRegular.flag, 'Metas', s.metasMes),
+      (PhosphorIconsRegular.bus, 'Transporte previsto ($dias dias)', previstoT),
+      (PhosphorIconsRegular.forkKnife, 'Comida prevista', previstoC),
+      (PhosphorIconsRegular.wifiHigh, 'Internet (máximo)', netMax),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Cartao(
-          gradiente: const LinearGradient(
-            colors: [Cores.roxoProfundo, Cores.roxo],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
+          gradiente: Cores.gradienteSaldo,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Sobra livre no mês', style: TextStyle(color: Colors.white70)),
+              const Text('Sobra livre no mês', style: TextStyle(color: Cores.muted)),
               const SizedBox(height: 4),
               Text(
                 mt(sobra),
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: Cores.tinta,
                   fontSize: 34,
                   fontWeight: FontWeight.w900,
                 ),
@@ -320,7 +319,7 @@ class PlanoMes extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 'Hoje podes gastar ${mt(s.dia.limite)}',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                style: const TextStyle(color: Cores.tinta, fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -441,18 +440,18 @@ class _ExtraScreenState extends State<ExtraScreen> {
       }
     }
     final opcoes = [
-      ('reserva', 'Guardar na reserva', PhosphorIconsBold.piggyBank),
-      ('meta', 'Pôr numa meta', PhosphorIconsBold.flag),
+      ('reserva', 'Guardar na reserva', PhosphorIconsRegular.piggyBank),
+      ('meta', 'Pôr numa meta', PhosphorIconsRegular.flag),
       ('mes', 'Usar no mês', PhosphorIconsFill.wallet),
-      ('dividir', 'Dividir', PhosphorIconsBold.arrowsSplit),
+      ('dividir', 'Dividir', PhosphorIconsRegular.arrowsSplit),
     ];
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Recebi dinheiro extra'),
+        title: const Text('Outra entrada'),
         actions: [
           IconButton(
             tooltip: 'Entradas do mês',
-            icon: const Icon(PhosphorIconsBold.clockCounterClockwise),
+            icon: const Icon(PhosphorIconsRegular.clockCounterClockwise),
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const EntradasMesScreen()),
@@ -622,7 +621,7 @@ class EntradasMesScreen extends StatelessWidget {
           Cartao(
             child: Row(
               children: [
-                const IconeCirculo(PhosphorIconsBold.arrowDownLeft, Cores.verde, solido: true),
+                const IconeCirculo(PhosphorIconsRegular.arrowDownLeft, Cores.verde, solido: true),
                 const SizedBox(width: 14),
                 const Expanded(
                   child: Text('Total recebido', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -639,7 +638,7 @@ class EntradasMesScreen extends StatelessWidget {
             Cartao(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               child: LinhaMovimento(
-                icon: PhosphorIconsBold.arrowBendUpRight,
+                icon: PhosphorIconsRegular.arrowBendUpRight,
                 cor: Cores.roxoEscuro,
                 titulo: 'Transitado do mês anterior',
                 subtitulo: dataCurta(s.mes.inicio),
@@ -651,16 +650,16 @@ class EntradasMesScreen extends StatelessWidget {
           Cartao(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             child: s.entradasMes.isEmpty
-                ? const EstadoVazio('💸', 'Ainda não há entradas este mês.')
+                ? const EstadoVazio(PhosphorIconsRegular.money, 'Ainda não há entradas este mês.')
                 : Column(
                     children: [
                       for (final e in s.entradasMes)
                         LinhaMovimento(
                           icon: e.tipo == TipoEntrada.salario
-                              ? PhosphorIconsBold.money
+                              ? PhosphorIconsRegular.money
                               : e.tipo == TipoEntrada.extra
-                              ? PhosphorIconsBold.coins
-                              : PhosphorIconsBold.piggyBank,
+                              ? PhosphorIconsRegular.coins
+                              : PhosphorIconsRegular.piggyBank,
                           cor: Cores.verde,
                           titulo: e.descricao.isEmpty ? nomes[e.tipo]! : e.descricao,
                           subtitulo: '${nomes[e.tipo]} · ${dataCurta(e.data)}',
@@ -687,12 +686,12 @@ Future<void> editarEntrada(BuildContext context, AppState s, Entrada e) async {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(PhosphorIconsBold.pencilSimple),
+              leading: const Icon(PhosphorIconsRegular.pencilSimple),
               title: const Text('Alterar valor'),
               onTap: () => Navigator.pop(c, 'editar'),
             ),
             ListTile(
-              leading: const Icon(PhosphorIconsBold.trash, color: Cores.vermelho),
+              leading: const Icon(PhosphorIconsRegular.trash, color: Cores.vermelho),
               title: const Text('Apagar entrada'),
               onTap: () => Navigator.pop(c, 'apagar'),
             ),

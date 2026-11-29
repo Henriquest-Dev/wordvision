@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../utils/formato.dart';
+import '../utils/icones.dart';
 import '../widgets/comuns.dart';
 
 const maxBotoes = 12;
@@ -24,7 +25,7 @@ class BotoesScreen extends StatelessWidget {
       floatingActionButton: s.botoes.length < maxBotoes
           ? FloatingActionButton.extended(
               onPressed: () => editarBotao(context, s, null),
-              icon: const Icon(PhosphorIconsBold.plus),
+              icon: const Icon(PhosphorIconsRegular.plus),
               label: const Text('Novo botão'),
             )
           : null,
@@ -58,12 +59,16 @@ class BotoesScreen extends StatelessWidget {
                     onTap: () => editarBotao(context, s, b),
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: EmojiAvatar(b.emoji, Color(b.cor), tamanho: 44),
+                      leading: CirculoIcone(
+                        icone(c?.icone),
+                        tamanho: 44,
+                        fundo: Theme.of(context).colorScheme.surface,
+                      ),
                       title: Text(b.rotulo, style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text('${mt(b.valor, forcar: true)} · ${c?.nome ?? ''}'),
                       trailing: ReorderableDragStartListener(
                         index: i,
-                        child: const Icon(PhosphorIconsBold.dotsSixVertical),
+                        child: const Icon(PhosphorIconsRegular.dotsSixVertical),
                       ),
                     ),
                   ),
@@ -113,14 +118,6 @@ Future<void> editarBotao(BuildContext context, AppState s, BotaoRapido? b) async
                 selecionada: cat,
                 onChanged: (v) => set(() => cat = v),
               ),
-              const SizedBox(height: 14),
-              const Text('Emoji', style: TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              SeletorEmoji(emoji: emoji, cor: cor, onChanged: (v) => set(() => emoji = v)),
-              const SizedBox(height: 14),
-              const Text('Cor', style: TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              SeletorCor(cor: cor, onChanged: (v) => set(() => cor = v)),
               const SizedBox(height: 20),
               Row(
                 children: [

@@ -74,7 +74,7 @@ class _DadosScreenState extends State<DadosScreen> {
     final c = await CopiasLocais.listar();
     if (!mounted) return;
     setState(() => copias = c);
-    snack(context, 'Cópia guardada no telemóvel ✅');
+    snack(context, 'Cópia guardada no telemóvel');
   }
 
   Future<void> _restaurar(File f) async {
@@ -116,8 +116,8 @@ class _DadosScreenState extends State<DadosScreen> {
             child: Cartao(
               gradiente: LinearGradient(
                 colors: r == null || r.tudoOk
-                    ? const [Cores.roxoProfundo, Cores.roxo]
-                    : const [Color(0xFF7A4A00), Cores.amarelo],
+                    ? const [Color(0xFFFFF6F1), Color(0xFFDCD1FF)]
+                    : const [Color(0xFFFFF6E5), Color(0xFFFFE2A8)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -128,17 +128,14 @@ class _DadosScreenState extends State<DadosScreen> {
                     child: Container(
                       width: 58,
                       height: 58,
-                      decoration: const BoxDecoration(
-                        color: Colors.white24,
-                        shape: BoxShape.circle,
-                      ),
+                      decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
                       child: Icon(
                         aVerificar
-                            ? PhosphorIconsBold.magnifyingGlass
+                            ? PhosphorIconsRegular.magnifyingGlass
                             : (r?.tudoOk ?? true)
                             ? PhosphorIconsFill.shieldCheck
                             : PhosphorIconsFill.wrench,
-                        color: Colors.white,
+                        color: Cores.tinta,
                         size: 30,
                       ),
                     ),
@@ -155,7 +152,7 @@ class _DadosScreenState extends State<DadosScreen> {
                               ? 'Tudo protegido'
                               : '${r.reparacoes} problema(s) reparado(s)',
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: Cores.tinta,
                             fontSize: 20,
                             fontWeight: FontWeight.w900,
                           ),
@@ -163,7 +160,7 @@ class _DadosScreenState extends State<DadosScreen> {
                         const SizedBox(height: 4),
                         Text(
                           '$total registos · guardados só neste telemóvel',
-                          style: const TextStyle(color: Colors.white70, fontSize: 13),
+                          style: const TextStyle(color: Cores.muted, fontSize: 13),
                         ),
                       ],
                     ),
@@ -178,7 +175,7 @@ class _DadosScreenState extends State<DadosScreen> {
             child: Cartao(
               cor: Cores.lilas,
               child: const Text(
-                '🔒  Os teus dados nunca saem do telemóvel. Cada gravação é feita numa transação '
+                'Os teus dados nunca saem do telemóvel. Cada gravação é feita numa transação '
                 'segura, as tabelas são verificadas sempre que abres o app e é guardada uma cópia '
                 'automática por dia (as últimas 7).',
                 style: TextStyle(color: Cores.roxoProfundo, height: 1.4),
@@ -262,12 +259,15 @@ class _DadosScreenState extends State<DadosScreen> {
           Cartao(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             child: copias.isEmpty
-                ? const EstadoVazio('🗂️', 'Ainda não há cópias. A primeira é feita hoje.')
+                ? const EstadoVazio(
+                    PhosphorIconsRegular.folderOpen,
+                    'Ainda não há cópias. A primeira é feita hoje.',
+                  )
                 : Column(
                     children: [
                       for (final f in copias)
                         ListTile(
-                          leading: const Text('🗂️', style: TextStyle(fontSize: 24)),
+                          leading: const CirculoIcone(PhosphorIconsRegular.folderOpen, tamanho: 40),
                           title: Text('Cópia de ${_dataCopia(f)}'),
                           subtitle: Text('${(f.lengthSync() / 1024).toStringAsFixed(0)} KB'),
                           trailing: TextButton(
