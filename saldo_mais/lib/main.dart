@@ -109,7 +109,7 @@ class _PortaoState extends State<_Portao> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    if (!s.config.onboardingFeito) {
+    if (!s.config.onboardingFeito || !s.config.bool_('questionario_feito')) {
       return QuestionarioScreen(aoTerminar: () => setState(() => bloqueado = false));
     }
     if (bloqueado && s.config.temPin) {

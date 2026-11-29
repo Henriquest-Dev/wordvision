@@ -188,7 +188,9 @@ class PerfilScreen extends StatelessWidget {
                 PhosphorIconsRegular.listChecks,
                 'Refazer o questionário',
                 'Atualiza os teus gastos e o teu plano',
-                () => ir(QuestionarioScreen(aoTerminar: () => Navigator.pop(context))),
+                () => ir(
+                  QuestionarioScreen(doPerfil: true, aoTerminar: () => Navigator.pop(context)),
+                ),
               ),
               (
                 PhosphorIconsRegular.calendarCheck,

@@ -42,7 +42,10 @@ const _outros = [
 
 class QuestionarioScreen extends StatefulWidget {
   final VoidCallback aoTerminar;
-  const QuestionarioScreen({super.key, required this.aoTerminar});
+
+  /// Aberto a partir do Perfil (mostra "fechar" em vez de "Saltar").
+  final bool doPerfil;
+  const QuestionarioScreen({super.key, required this.aoTerminar, this.doPerfil = false});
 
   @override
   State<QuestionarioScreen> createState() => _QuestionarioScreenState();
@@ -304,13 +307,13 @@ class _QuestionarioScreenState extends State<QuestionarioScreen> {
 
   Future<void> _comecar() async {
     final s = context.read<AppState>();
-    await s.gravarConfig({'onboarding_feito': '1'});
+    await s.gravarConfig({'onboarding_feito': '1', 'questionario_feito': '1'});
     widget.aoTerminar();
   }
 
   Future<void> _saltar() async {
     final s = context.read<AppState>();
-    await s.gravarConfig({'onboarding_feito': '1'});
+    await s.gravarConfig({'onboarding_feito': '1', 'questionario_feito': '1'});
     widget.aoTerminar();
   }
 
@@ -342,7 +345,7 @@ class _QuestionarioScreenState extends State<QuestionarioScreen> {
                     style: TextStyle(color: cs.onSurfaceVariant, fontWeight: FontWeight.w500),
                   ),
                   const Spacer(),
-                  if (primeiraVez)
+                  if (!widget.doPerfil)
                     TextButton(onPressed: _saltar, child: const Text('Saltar'))
                   else
                     IconButton(

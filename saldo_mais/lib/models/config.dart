@@ -42,6 +42,7 @@ class Config {
     'notif_semana': '1',
     'notif_backup': '1',
     'onboarding_feito': '0',
+    'questionario_feito': '0', // questionário longo (aparece uma vez, também após atualizar)
     'ultimo_backup': '',
     'recorde_streak': '0',
   };
