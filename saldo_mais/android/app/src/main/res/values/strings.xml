@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_pequeno_desc">Quanto podes gastar hoje e o saldo do mês</string>
+    <string name="widget_medio_desc">Podes gastar hoje + 4 botões de registo rápido</string>
+</resources>
